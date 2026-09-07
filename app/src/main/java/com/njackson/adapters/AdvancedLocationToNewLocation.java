@@ -42,12 +42,14 @@ public class AdvancedLocationToNewLocation extends NewLocation {
         this.setAccuracy(advancedLocation.getAccuracy()); // m
         this.setTime(advancedLocation.getTime());
         this.setElapsedTimeSeconds((int) (advancedLocation.getElapsedTime() / 1000));
+        this.setTotalElapsedTime(advancedLocation.getTotalElapsedTime());
         this.setXpos(xpos);
         this.setYpos(ypos);
         this.setBearing(advancedLocation.getBearing());
         this.setHeartRate(255); // 255: no Heart Rate available
         this.setCyclingCadence(255); // 255: no cadence available
         this.setRunningCadence(255); // 255: no cadence available
+        this.setPower(-1); // -1: no Power available
     }
 
     private void createUnits(int units) {

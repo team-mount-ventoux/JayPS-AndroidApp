@@ -7,12 +7,11 @@ import java.util.UUID;
  */
 public class Constants {
 
-    public static final UUID WATCH_UUID = java.util.UUID.fromString("5dd35873-3bb6-44d6-8255-0e61bc3b97f5");
+    public static final UUID WATCH_UUID = java.util.UUID.fromString("86fe80bd-bb25-41e6-9a79-c74b5445a6b6");
 
     public static final int LAST_VERSION_PEBBLE = 332;
     public static final int MIN_VERSION_PEBBLE = 320;
 
-    public static final int LIVE_TRACKING_FRIENDS = 0x10;
     public static final int PEBBLE_LOCATION_DATA = 0x13;
     public static final int PEBBLE_LOCATION_DATA_V2 = 0x25;
     public static final int PEBBLE_LOCATION_DATA_V3 = 0x26;
@@ -21,17 +20,17 @@ public class Constants {
     public static final int STATE_CHANGED = 0x14;
     public static final int MSG_VERSION_PEBBLE = 0x15;
     public static final int MSG_VERSION_ANDROID = 0x16;
-    public static final int MSG_LIVE_SHORT = 0x17;
 
-    public static final int MSG_LIVE_NAME0 = 0x19;
-    public static final int MSG_LIVE_NAME1 = 0x20;
-    public static final int MSG_LIVE_NAME2 = 0x21;
-    public static final int MSG_LIVE_NAME3 = 0x22;
-    public static final int MSG_LIVE_NAME4 = 0x23;
     public static final int MSG_BATTERY_LEVEL = 0x24;
     public static final int MSG_CONFIG = 0x28;
     public static final int MSG_HR_MAX = 0x29;
+    public static final int MSG_FTP = 0x2C;
+    public static final int MSG_INDOOR = 0x2D;
     public static final int MSG_NAVIGATION = 0x31;
+    public static final int PEBBLE_MSG_HEART_RATE = 0x2A;
+    public static final int PEBBLE_MSG_HR_MONITOR_ENABLE = 0x2B;
+
+    public static final String PREF_FTP = "PREF_FTP";
 
     public static final int PLAY_PRESS = 0x0;
     public static final int STOP_PRESS = 0x1;
@@ -61,12 +60,16 @@ public class Constants {
     public static final float M_TO_NM = 0.000539957f;
     public static final float M_TO_M = 1f;
     public static final float M_TO_FEET = 3.2808399f;
-    public static final long ACTIVITY_RECOGNITION_STILL_TIME = 30000;
-
-    public static final String GOOGLE_FIT_SESSION_IDENTIFIER_PREFIX = "PebbleBike-";
-    public static final String GOOGLE_FIT_SESSION_NAME = "Pebble Bike";
+    public static final long ACTIVITY_RECOGNITION_STILL_TIME = 30;
+    public static final long ACTIVITY_RECOGNITION_MOVE_TIME = 5;
 
     public static final String PREFS_NAME_V1 = "PebbleBikePrefs";
+
+    public static final String PREF_PEBBLE_HRM = "PREF_PEBBLE_HRM";
+
+    public static final String PREF_INDOOR_MODE = "INDOOR_MODE";
+    public static final String PREF_AUTOSTART_LIGHTS = "AUTOSTART_LIGHTS";
+    public static final String PREF_AUTOSTART_GOPRO = "AUTOSTART_GOPRO";
 
     public static final int CODE_LOAD_GPX = 10;
 }

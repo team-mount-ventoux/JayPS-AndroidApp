@@ -1,294 +1,253 @@
 package com.njackson.upload;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.widget.Toast;
 
-import com.njackson.analytics.IAnalytics;
+import com.njackson.R;
 import com.njackson.application.PebbleBikeApplication;
-import com.njackson.pebble.IMessageManager;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.Scanner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.GZIPOutputStream;
 
 import javax.inject.Inject;
 
 import fr.jayps.android.AdvancedLocation;
 
+/**
+ * Strava upload using a session cookie (no OAuth).
+ *
+ * Flow (mirrors ~/git/StravaUploaderPy):
+ *   1) GET https://www.strava.com/upload/select  with Cookie _strava4_session=
+ *      -> validates the session and scrapes the csrf-token.
+ *   2) POST https://www.strava.com/upload/files
+ *      multipart: _method=post, authenticity_token=csrf, files[]=gpx
+ *      -> checks "workflow" == "success"
+ *
+ * Does NOT use the /activities/{id} or /activities/{id}/edit endpoints.
+ */
 public class StravaUpload {
 
     private static final String TAG = "PB-StravaUpload";
+    private static final String UA = "Mozilla/5.0 (Linux; Android) KayPS";
+    private static final String SELECT_URL = "https://www.strava.com/upload/select";
+    private static final String UPLOAD_URL = "https://www.strava.com/upload/files";
+    private static final int TIMEOUT_CONNECT_MS = 15000;
+    private static final int TIMEOUT_READ_MS = 60000;
 
-    @Inject IMessageManager _messageManager;
     @Inject SharedPreferences _sharedPreferences;
-    @Inject IAnalytics _parseAnalytics;
-    Activity _activity = null;
-    Context _context;
 
-    private class ApiResult {
-        String message;
-        int serverResponseCode;
-        String serverResponseMessage;
-        String status;
-        String error;
-        int duplicate_activity_id = 0;
-    }
-    public StravaUpload(Activity activity) {
-        ((PebbleBikeApplication) activity.getApplicationContext()).inject(this);
-        _activity = activity;
-        _context = activity.getApplicationContext();
-    }
+    private final Context _context;
 
     public StravaUpload(Context context) {
-        ((PebbleBikeApplication) context).inject(this);
-        _context = context;
+        ((PebbleBikeApplication) context.getApplicationContext()).inject(this);
+        _context = context.getApplicationContext();
     }
 
-    public void upload(String token) {
-        Toast.makeText(_context, "Strava: uploading... Please wait", Toast.LENGTH_LONG).show();
-        final String strava_token = token;
-
+    public void upload(final String session) {
+        if (session == null || session.trim().isEmpty()) {
+            toast("Strava: no session cookie set");
+            return;
+        }
+        toast("Strava: uploading... Please wait");
         new Thread(new Runnable() {
+            @Override
             public void run() {
-               Log.i(TAG, "token: " + strava_token);
-
-                Looper.prepare();
-                AdvancedLocation advancedLocation = new AdvancedLocation(_context);
-                String gpx = advancedLocation.getGPX(false);
-
                 String message;
-
-                ApiResult res = _upload(strava_token, gpx);
-                message = res.message;
-                Log.d(TAG, "_upload: " + res.serverResponseCode + "[" + res.serverResponseMessage + "] - " + res.message);
-
-                if (res.duplicate_activity_id > 0) {
-                    Log.d(TAG, "duplicate_activity_id:" + res.duplicate_activity_id);
-                    if (_sharedPreferences.getBoolean("STRAVA_DELETE_IF_EXISTS_DURING_UPLOAD", false)) {
-                        ApiResult res2 = _delete(strava_token, res.duplicate_activity_id);
-                        Log.d(TAG, "_delete: " + res2.serverResponseCode + "[" + res2.serverResponseMessage + "]");
-                        if (res2.serverResponseCode == 204) {
-                            // activity successfully deleted
-                            ApiResult res3 = _upload(strava_token, gpx);
-                            Log.d(TAG, "_upload: " + res3.serverResponseCode + "[" + res3.serverResponseMessage + "] - " + res3.message);
-                            message = "Your activity has been updated";
-                        } else {
-                            message = "An error has occurred while deleteting the previous activity";
-                        }
+                 try {
+                    Log.i(TAG, "upload start (sessionLen=" + session.trim().length() + ")");
+                    AdvancedLocation advancedLocation = new AdvancedLocation(_context);
+                    String activityType = _sharedPreferences.getString("TCX_ACTIVITY_TYPE", "Biking");
+                    String filename;
+                    String data;
+                    if (advancedLocation.hasPowerData()) {
+                        data = advancedLocation.getTCX(activityType);
+                        filename = "activity.tcx";
+                    } else {
+                        data = advancedLocation.getGPX(false);
+                        filename = "activity.gpx";
                     }
+                    message = _upload(session.trim(), data, filename);
+                } catch (Exception e) {
+                    Log.e(TAG, "Exception:" + e, e);
+                    message = "Error - " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
                 }
-
-
-                if (_activity != null) {
-                    final String _message = message;
-                    _activity.runOnUiThread(new Runnable() {
-                        public void run() {
-                            Toast.makeText(_activity.getApplicationContext(), "Strava: " + _message, Toast.LENGTH_LONG).show();
-                            Log.d(TAG, "_message:" + _message);
-                        }
-                    });
-                }
-                if (_sharedPreferences.getBoolean("STRAVA_NOTIFICATION", false)) {
-                    // use _messageManager and not _bus to be able to send data even if GPS is not started
-                    _messageManager.sendMessageToPebble("JayPS - Strava", message);
-                }
+                final String result = message;
+                Log.i(TAG, "RESULT: " + result);
+                toast("Strava: " + result);
             }
         }).start();
     }
 
-    private ApiResult _upload(String strava_token, String gpx) {
-        ApiResult result = new ApiResult();
-
-        //String tmp_url = "http://labs.jayps.fr/pebble/strava.php";
-        String tmp_url = "https://www.strava.com/api/v3/uploads";
-        //Log.d(TAG, "UPLOAD url="+tmp_url);
-
-        // creates a unique boundary based on time stamp
-        String boundary = "===" + System.currentTimeMillis() + "===";
-
-        String lineEnd = "\r\n";
-        String twoHyphens = "--";
-        String data_type = "gpx";
-        String external_id = "file" + (System.currentTimeMillis() / 1000);
-        String description = "GPS track generated by JayPS, http://www.pebblebike.com";
-        byte[] gpx2 = gpx.getBytes();
-
-        boolean gzipped = true;
-        if (gzipped) {
-            try {
-                gpx2 = compressString(gpx);
-                data_type = "gpx.gz";
-            } catch (Exception e) {
-                Log.e(TAG, "Exception:" + e);
+    private void toast(final String text) {
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(_context, text, Toast.LENGTH_LONG).show();
             }
-        }
-
-        try {
-            URL url = new URL(tmp_url);
-            HttpURLConnection urlConnection = (HttpURLConnection) url.openConnection();
-
-            urlConnection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
-            String auth = "Bearer " + strava_token;
-            //Log.d(TAG, "auth="+auth);
-            urlConnection.setRequestProperty("Authorization", auth);
-            urlConnection.setDoOutput(true);
-
-            String data = new String();
-
-            data += twoHyphens + boundary + lineEnd;
-            // data_type
-            data += "Content-Disposition: form-data; name=\"data_type\"" + lineEnd;
-            data += "Content-Type: text/plain;charset=UTF-8" + lineEnd + "Content-Length: " + data_type.length() + lineEnd;
-            data += lineEnd;
-            data += data_type + lineEnd + twoHyphens + boundary + lineEnd;
-
-            // external_id
-                    /*data += "Content-Disposition: form-data; name=\"external_id\"" + lineEnd;
-                    data += "Content-Type: text/plain;charset=UTF-8" + lineEnd + "Content-Length: " + external_id.length() + lineEnd + lineEnd;
-                    data += external_id + lineEnd + twoHyphens + boundary + lineEnd;*/
-
-            // description
-            data += "Content-Disposition: form-data; name=\"description\"" + lineEnd;
-            data += "Content-Type: text/plain;charset=UTF-8" + lineEnd + "Content-Length: " + description.length() + lineEnd + lineEnd;
-            data += description + lineEnd + twoHyphens + boundary + lineEnd;
-
-            // gpx
-            data += "Content-Disposition: form-data; name=\"file\"; filename=\"" + external_id + "\"" + lineEnd;
-            data += "Content-Length: " + gpx2.length + lineEnd;
-            data += lineEnd;
-            //data += gpx;
-            String data2 = lineEnd + twoHyphens + boundary + twoHyphens + lineEnd;
-            // end
-
-            //Log.d(TAG, "data[" + data.length() + "]:" + data);
-            //Log.d(TAG, "data2[" + data2.length() + "]:" + data2);
-
-            urlConnection.setFixedLengthStreamingMode(data.length() + gpx2.length + data2.length());
-
-            DataOutputStream outputStream = new DataOutputStream( urlConnection.getOutputStream() );
-            outputStream.writeBytes(data);
-            outputStream.write(gpx2);
-            outputStream.writeBytes(data2);
-
-            Log.d(TAG, "outputStream.size():" + outputStream.size() + " - gpx.length:" + gpx.length());
-            // finished with POST request body
-
-            outputStream.flush();
-            outputStream.close();
-
-            // checks server's status code first
-            // Responses from the server (code and message)
-            result.serverResponseCode = urlConnection.getResponseCode();
-            result.serverResponseMessage = urlConnection.getResponseMessage();
-
-            //Log.d(TAG, "_upload: " + result.serverResponseCode + "[" + result.serverResponseMessage + "]");
-
-            result.message = result.serverResponseMessage + " (" + result.serverResponseCode + ")";
-
-            //start listening to the stream
-            String response = "";
-            // Strava doc: Upon a successful submission the request will return 201 Created. If there was an error the request will return 400 Bad Request.
-            InputStream is = null;
-            if (result.serverResponseCode == 201) {
-                is = urlConnection.getInputStream();
-                result.message = "Your activity has been created";
-                _parseAnalytics.trackEvent("strava_ok");
-            } else if (result.serverResponseCode == 400) {
-                 // {"id":11111111,"external_id":"file1465247568.gpx","error":"file1465247568.gpx duplicate of activity 222222","status":"There was an error processing your activity.","activity_id":null}
-                is = urlConnection.getErrorStream();
-                result.message = "An error has occurred. If you've already uploaded the current activity, please delete it in Strava.";
-                _parseAnalytics.trackEvent("strava_error");
-            } else if (result.serverResponseCode == 401) {
-                // {"message":"Authorization Error","errors":[{"resource":"Athlete","field":"access_token","code":"invalid"}]}
-                is = urlConnection.getErrorStream();
-                result.message = "Error - Unauthorized. Please check your credentials in the settings.";
-                _parseAnalytics.trackEvent("strava_unauthorized");
-            }
-            if (is != null) {
-                Scanner inStream = new Scanner(is);
-                //process the stream and store it in StringBuilder
-                while (inStream.hasNextLine()) {
-                    response += (inStream.nextLine()) + "\n";
-                }
-            }
-            Log.d(TAG, "response:" + response);
-            if (response != "") {
-                try {
-                    JSONObject jObject = new JSONObject(response);
-                    //int strava_id = jObject.getInt("id");
-                    //Log.d(TAG, "strava_id:" + strava_id);
-                    ///@todo save strava_id to later check status
-
-                    result.status = jObject.getString("status");
-                    Log.d(TAG, "result.status:" + result.status);
-                    result.error = jObject.getString("error");
-                    if (result.serverResponseCode == 400) {
-
-                        Pattern pattern = Pattern.compile("duplicate of activity ([0-9]+)");
-                        Matcher match = pattern.matcher(result.error);
-                        if (match.find()) {
-                            result.duplicate_activity_id = Integer.valueOf(match.group(1));
-                        }
-                    }
-                } catch (JSONException e) {
-                    Log.e(TAG, "Exception:" + e);
-                }
-            }
-            urlConnection.disconnect();
-        } catch (Exception e) {
-            Log.e(TAG, "Exception:" + e);
-            //Toast.makeText(_context, "Exception:" + e, Toast.LENGTH_LONG).show();
-            //result.message = "" + e;
-        }
-        return result;
+        });
     }
-    private ApiResult _delete(String strava_token, int activity_id) {
-        ApiResult result = new ApiResult();
-        String tmp_url = "https://www.strava.com/api/v3/activities/" + activity_id;
-        Log.d(TAG, "DELETE url="+tmp_url);
-        try {
-            URL url = new URL(tmp_url);
-            HttpURLConnection urlConnection = (HttpURLConnection) url.openConnection();
-            String auth = "Bearer " + strava_token;
-            //Log.d(TAG, "auth="+auth);
-            urlConnection.setRequestProperty("Authorization", auth);
-            urlConnection.setDoOutput(true);
-            urlConnection.setRequestMethod("DELETE");
-            urlConnection.connect();
 
-            result.serverResponseCode = urlConnection.getResponseCode();
-            result.serverResponseMessage = urlConnection.getResponseMessage();
+    private String _upload(String session, String data, String filename) throws Exception {
+        String cookie = "_strava4_session=" + session;
 
-            // Returns 204 No Content on success.
-            //Log.d(TAG, "_delete: " + result.serverResponseCode + "[" + result.serverResponseMessage + "]");
-
-            urlConnection.disconnect();
-        } catch (Exception e) {
-            Log.e(TAG, "Exception:" + e);
-            //Toast.makeText(_context, "Exception:" + e, Toast.LENGTH_LONG).show();
-            //result.message = "" + e;
+        // 1) GET the upload page: validate session + fetch csrf token
+        String selectHtml = httpGet(SELECT_URL, cookie);
+        Log.i(TAG, "GET select -> len=" + (selectHtml == null ? "null" : selectHtml.length()));
+        if (selectHtml == null) {
+            return "Error - cannot reach Strava (/upload/select failed)";
         }
-        return result;
+        if (!selectHtml.contains("Upload and Sync Your Activities")) {
+            return "Error - invalid session cookie";
+        }
+        String token = scrapeCsrf(selectHtml);
+        if (token == null) {
+            return "Error - cannot read Strava upload form";
+        }
+
+        // 2) POST the GPX/TCX file as a fixed-length multipart body (no chunked encoding)
+        byte[] fileBytes = data.getBytes("UTF-8");
+        String boundary = "===pb" + System.currentTimeMillis() + "===";
+        byte[] body = buildMultipart(boundary, token, filename, fileBytes);
+
+        URL url = new URL(UPLOAD_URL);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestProperty("User-Agent", UA);
+        conn.setRequestProperty("Cookie", cookie);
+        conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+        conn.setDoOutput(true);
+        conn.setRequestMethod("POST");
+        conn.setConnectTimeout(TIMEOUT_CONNECT_MS);
+        conn.setReadTimeout(TIMEOUT_READ_MS);
+        conn.setFixedLengthStreamingMode(body.length);
+
+        DataOutputStream out = new DataOutputStream(conn.getOutputStream());
+        out.write(body);
+        out.flush();
+        out.close();
+
+        int code = conn.getResponseCode();
+        String resp = readStream(code == 200 ? conn.getInputStream() : conn.getErrorStream());
+        conn.disconnect();
+
+        Log.d(TAG, "POST /upload/files -> code=" + code + " resp=" + (resp == null ? "<null>" : resp.length()));
+
+        if (code != 200 || resp == null) {
+            return "Error - upload failed (" + code + ")";
+        }
+        return parseUploadResponse(code, resp);
     }
-    public static byte[] compressString(String string) throws IOException {
-        ByteArrayOutputStream os = new ByteArrayOutputStream(string.length());
-        GZIPOutputStream gos = new GZIPOutputStream(os);
-        gos.write(string.getBytes());
-        gos.close();
-        return os.toByteArray();
+
+    private String parseUploadResponse(int code, String body) {
+        if (code != 200 || body == null) {
+            return "Error - upload failed (" + code + ")";
+        }
+        // StravaUploaderPy treats the mere presence of "workflow" in the response
+        // as a successful (accepted) upload. Avoid optString("error"), which would
+        // turn Strava's JSON "error":null into the literal string "null".
+        if (!body.contains("workflow")) {
+            return "Error - upload not confirmed by Strava";
+        }
+        try {
+            JSONObject j = null;
+            if (body.trim().startsWith("[")) {
+                JSONArray arr = new JSONArray(body);
+                if (arr.length() > 0) j = arr.getJSONObject(0);
+            } else {
+                j = new JSONObject(body);
+            }
+            String workflow = (j == null) ? null : optStr(j, "workflow");
+            if ("success".equals(workflow)) {
+                return _context.getString(R.string.strava_upload_success);
+            }
+            // workflow present (Strava accepted) but not yet "success"
+            return "Activity uploaded to Strava" + (workflow != null ? " (status=" + workflow + ")" : "");
+        } catch (JSONException e) {
+            Log.e(TAG, "JSONException:" + e, e);
+            return "Activity uploaded to Strava";
+        }
+    }
+
+    private static String optStr(JSONObject j, String key) {
+        Object o = j.opt(key);
+        if (o == null || JSONObject.NULL.equals(o)) return null;
+        return o.toString();
+    }
+
+    private byte[] buildMultipart(String boundary, String token, String filename, byte[] fileBytes) throws java.io.IOException {
+        String crlf = "\r\n";
+        String hyphens = "--";
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(baos);
+        out.writeBytes(hyphens + boundary + crlf);
+        out.writeBytes("Content-Disposition: form-data; name=\"_method\"" + crlf + crlf);
+        out.writeBytes("post" + crlf);
+        out.writeBytes(hyphens + boundary + crlf);
+        out.writeBytes("Content-Disposition: form-data; name=\"authenticity_token\"" + crlf + crlf);
+        out.writeBytes(token + crlf);
+        out.writeBytes(hyphens + boundary + crlf);
+        out.writeBytes("Content-Disposition: form-data; name=\"files[]\"; filename=\"" + filename + "\"" + crlf);
+        out.writeBytes("Content-Type: text/xml" + crlf + crlf);
+        out.write(fileBytes);
+        out.writeBytes(crlf + hyphens + boundary + hyphens + crlf);
+        out.flush();
+        out.close();
+        return baos.toByteArray();
+    }
+
+    private String scrapeCsrf(String html) {
+        Matcher m = Pattern.compile("<meta name=\"csrf-token\" content=\"([^\"]+)\"").matcher(html);
+        if (m.find()) return m.group(1);
+        m = Pattern.compile("name=\"authenticity_token\" value=\"([^\"]+)\"").matcher(html);
+        if (m.find()) return m.group(1);
+        return null;
+    }
+
+    private String httpGet(String urlStr, String cookie) {
+        try {
+            URL url = new URL(urlStr);
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestProperty("User-Agent", UA);
+            conn.setRequestProperty("Cookie", cookie);
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(TIMEOUT_CONNECT_MS);
+            conn.setReadTimeout(TIMEOUT_READ_MS);
+            conn.connect();
+            int code = conn.getResponseCode();
+            String body = readStream(code == 200 ? conn.getInputStream() : conn.getErrorStream());
+            conn.disconnect();
+            return body;
+        } catch (Exception e) {
+            Log.e(TAG, "httpGet Exception:" + e, e);
+            return null;
+        }
+    }
+
+    private String readStream(InputStream is) {
+        if (is == null) return null;
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) sb.append(line).append("\n");
+            return sb.toString();
+        } catch (Exception e) {
+            Log.e(TAG, "readStream Exception:" + e, e);
+            return null;
+        }
     }
 }

@@ -1,28 +1,19 @@
 package com.njackson.test.application;
 
-import android.util.Log;
-
-import com.njackson.application.PebbleBikeApplication;
-import dagger.ObjectGraph;
+import android.app.Application;
+import android.content.Context;
 
 /**
- * Created by server on 30/03/2014.
+ * Minimal application used by MyInstrumentationTestRunner for instrumentation tests.
+ * Injection is handled per-test (manual or Dagger 2), so no legacy ObjectGraph wiring here.
  */
-public class TestApplication extends PebbleBikeApplication {
-
-    private static final String TAG = "PB-TestApplication";
-
-    public ObjectGraph getObjectGraph() {
-        return graph;
+public class TestApplication extends Application {
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        // Mockito's AndroidByteBuddyMockMaker needs a private, writable directory to store
+        // generated classes. On API 29+ the implicit location is unavailable, so point it at
+        // a private app directory (required before any mock is created).
+        System.setProperty("org.mockito.android.target", getDir("mockito", Context.MODE_PRIVATE).getAbsolutePath());
     }
-    public void setObjectGraph(ObjectGraph graph) {
-        Log.d(TAG, "set object graph");
-        this.graph = graph;
-    }
-
-    public void setupAnalytics() {
-        super.setupAnalytics();
-    }
-
-
 }

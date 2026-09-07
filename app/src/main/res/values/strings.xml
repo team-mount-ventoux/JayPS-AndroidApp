@@ -1,12 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="MAIN_TITLE">JayPS v3.0.0</string>
-    <string name="PREF_INSTALL_WATCHFACE_URL">http://dl.pebblebike.com/p/jayps-3.0.0.pbw</string>
-    <string name="PREF_INSTALL_WATCHFACE_NL_URL">http://dl.pebblebike.com/p/ventoo-2.8.0-nl.pbw</string>
+    <string name="MAIN_TITLE">KayPS</string>
+    <string name="MAIN_EXPORT_TCX">Export TCX</string>
+    <string name="PREF_INSTALL_WATCHFACE_URL">https://github.com/daktak/JayPS-WatchFace/releases</string>
 
-    <string name="app_name">JayPS</string>
+    <string name="app_name">KayPS</string>
+
+    <string name="checking_new_version">Checking for new version…</string>
+    <string name="update_already_latest">No update found</string>
+    <string name="update_error">Error fetching update</string>
+    <string name="app_update_notification_content_title">KayPS update is available!</string>
+    <string name="app_update_notification_content_text">Tap to open the releases page</string>
     <string name="action_settings">Settings</string>
+    <string name="action_export_gpx">Export GPX</string>
+    <string name="action_upload_strava">Upload to Strava</string>
+    <string name="action_load_route">Load route to follow</string>
+    <string name="action_reset">Reset data &amp; GPX</string>
+    <string name="action_share_location">Share Location</string>
     <string name="speedfragment_time_label">TIME</string>
     <string name="speedfragment_time_value">00:00</string>
     <string name="speedfragment_distance_label">DISTANCE</string>
@@ -15,6 +26,12 @@
     <string name="speedfragment_speed_value">0.0</string>
     <string name="speedfragment_avgspeed_label">AVERAGE</string>
     <string name="speedfragment_avgspeed_value">0.0</string>
+    <string name="speedfragment_hr_label">HEART RATE</string>
+    <string name="speedfragment_hr_value">-</string>
+    <string name="speedfragment_power_label">POWER</string>
+    <string name="speedfragment_power_value">-</string>
+    <string name="speedfragment_cadence_label">CADENCE</string>
+    <string name="speedfragment_cadence_value">-</string>
     <string name="startbuttonfragment_start">START</string>
     <string name="startbuttonfragment_stop">STOP</string>
     <string name="altiudefragment_altitude">ALTITUDE</string>
@@ -28,11 +45,9 @@
     <string name="PREF_INSTALL_OTHERS_CATEGORY_TITLE">Other versions</string>
     <string name="PREF_INSTALL_WATCHFACE_DEEPLINK">Installation from the Pebble Store [default]</string>
     <string name="PREF_INSTALL_WATCHFACE_DEEPLINK_SUMMARY">Please vote for the app</string>
-    <string name="PREF_INSTALL_WATCHFACE_DEEPLINK_URL">pebble://appstore/529289cee07df1fa76000009</string>
+    <string name="PREF_INSTALL_WATCHFACE_DEEPLINK_URL">https://apps.rebble.io/en_US/application/6a8533eb6b779600084ed8e1</string>
     <string name="PREF_INSTALL_WATCHFACE_WEBSITE">Installation from the developers website</string>
-    <string name="PREF_INSTALL_WATCHFACE_WEBSITE_SUMMARY"></string>
-    <string name="PREF_INSTALL_WATCHFACE_NL">Dutch version</string>
-    <string name="PREF_INSTALL_WATCHFACE_NL_SUMMARY">Specific version with Dutch locale</string>
+    <string name="PREF_INSTALL_WATCHFACE_WEBSITE_SUMMARY" />
     <string name="PREF_RESET_DATA">Reset data &amp; GPX</string>
     <string name="PREF_RESET_DATA_SUMMARY">Distance, time, speed and ascent</string>
     <string name="ALERT_RESET_DATA_TITLE">Reset data and GPX</string>
@@ -42,7 +57,9 @@
     <string name="PREF_ENABLE_TRACKS_TITLE">Enable tracks</string>
     <string name="PREF_ENABLE_TRACKS_SUMMARY">Auto save locations when gps is started</string>
     <string name="PREF_EXPORT_GPX_TITLE">Export as GPX</string>
-    <string name="PREF_EXPORT_GPX_SUMMARY"></string>
+    <string name="PREF_EXPORT_GPX_SUMMARY" />
+    <string name="PREF_EXPORT_TCX_TITLE">Export as TCX</string>
+    <string name="PREF_EXPORT_TCX_SUMMARY" />
     <string name="PREF_RESET_TRACKS_TITLE">Reset tracks</string>
     <string name="PREF_RESET_TRACKS_SUMMARY">Delete all saved tracks</string>
 
@@ -53,9 +70,10 @@
     <string name="PREF_ABOUT_CATEGORY_TITLE">About</string>
 
     <string name="PREF_AUTOSTART_TITLE">Auto Start</string>
-    <string name="PREF_AUTOSTART_SUMMARY">Select this item if you would like JayPS to autostart everytime you
+    <string name="PREF_AUTOSTART_SUMMARY">Select this item if you would like KayPS to autostart every time you
         start cycling
     </string>
+    <string name="PREF_AUTOSTART_WALKING_SUMMARY">Also include walking/running</string>
     <string name="PREF_UNITS_TITLE">Units</string>
     <string name="PREF_UNITS_DIALOG_TITLE">Units</string>
     <string name="PREF_UNITS_DEFAULT">1</string>
@@ -71,77 +89,66 @@
     <string name="REFRESH_INTERVAL_DIALOG_TITLE">GPS Minimum time</string>
     <string name="REFRESH_INTERVAL_DEFAULT">103000</string>
 
+    <string name="INDOOR_MODE_TITLE">Indoor mode</string>
+    <string name="INDOOR_MODE_SUMMARY">No GPS. Time counts while stationary; speed and distance come from sensors.</string>
+
     <string name="ORUXMAPS_AUTO_TITLE">Link OruxMaps start</string>
     <string name="ORUXMAPS_AUTO_DIALOG_TITLE">Link OruxMaps start</string>
     <string name="ORUXMAPS_AUTO_DEFAULT">disable</string>
 
     <string name="PREF_ORUXMAPS">Install OruxMaps</string>
     <string name="PREF_ORUXMAPS_SUMMARY">Install app from Google Play</string>
-    <string name="PREF_ORUXMAPS_URL">https://play.google.com/store/apps/details?id=com.orux.oruxmaps</string>
+    <string name="PREF_ORUXMAPS_URL">https://play.google.com/store/apps/details?id=com.orux.oruxmapsDonate</string>
 
-    <string name="CANVAS_MODE_TITLE">Canvas mode</string>
-    <string name="CANVAS_MODE_DIALOG_TITLE">Canvas Mode</string>
-    <string name="CANVAS_MODE_DEFAULT">disable</string>
-    <string name="CANVAS_DISPLAY_UNITS_TITLE">Display units</string>
-    <string name="CANVAS_DISPLAY_UNITS_SUMMARY">Display units in Canvas</string>
-
-    <string name="PREF_CANVAS">Install Canvas</string>
-    <string name="PREF_CANVAS_SUMMARY">Install app from Google Play</string>
-    <string name="PREF_CANVAS_URL">https://play.google.com/store/apps/details?id=com.pennas.pebblecanvas</string>
-
-    <string name="PREF_BLE_CATEGORY_TITLE">BLE Heart Rate Monitor (HRM) or Cycling Speed and Cadence (CSC)</string>
+    <string name="PREF_BLE_CATEGORY_TITLE">BLE Heart Rate Monitor (HRM), Cycling Speed and Cadence (CSC), Lights and GoPro</string>
     <string name="PREF_BLE_TITLE">Sensor</string>
     <string name="PREF_BLE_TITLE1">Sensor 1</string>
     <string name="PREF_BLE_TITLE2">Sensor 2</string>
     <string name="PREF_BLE_TITLE3">Sensor 3</string>
+    <string name="PREF_BLE_TITLE4">Sensor 4</string>
+    <string name="PREF_BLE_TITLE5">Sensor 5</string>
+    <string name="PREF_BLE_TITLE6">Sensor 6</string>
     <string name="PREF_BLE_HRM_HRMAX">HRM: Max heart rate</string>
     <string name="PREF_BLE_HRM_HRMAX_SUMMARY">Example: 220 minus your age</string>
     <string name="PREF_BLE_HRM_ZONE_NOTIFICATION_MODE">HRM: Zone alarms</string>
+    <string name="PREF_FTP">FTP (Functional Threshold Power)</string>
+    <string name="PREF_FTP_SUMMARY">Watts at threshold, e.g. 250</string>
     <string name="PREF_BLE_HRM_ZONE_NOTIFICATION_MODE_DEFAULT">0</string>
+    <string name="PREF_PEBBLE_HRM_TITLE">Use Pebble heart rate monitor</string>
+    <string name="PREF_PEBBLE_HRM_SUMMARY">Use the watch\'s built-in HR sensor instead of a Bluetooth HRM during recording</string>
     <string name="PREF_BLE_CSC_WHEEL_SIZE">CSC: Wheel circumference (mm)</string>
     <string name="PREF_BLE_CSC_WHEEL_SIZE_SUMMARY">Example: 700x23C => 2133mm</string>
+    <string name="PREF_BLE_CSC_WHEEL_PRESET_TITLE">CSC: Wheel size preset</string>
 
     <string name="PREF_ABOUT_TITLE">@string/MAIN_TITLE</string>
-    <string name="PREF_ABOUT_SUMMARY">http://www.pebblebike.com</string>
-    <string name="PREF_ABOUT_URL">http://www.pebblebike.com/?utm_source=JayPSApp</string>
-
-    <string name="PREF_USERVOICE">New features</string>
-    <string name="PREF_USERVOICE_SUMMARY">Create and vote for new features</string>
-    <string name="PREF_USERVOICE_URL">http://pebblebike.uservoice.com/?utm_source=JayPSApp</string>
-
-    <string name="PREF_GOOGLEPLUS">Google+ Community</string>
-    <string name="PREF_GOOGLEPLUS_SUMMARY">Exchange ideas and test new versions</string>
-    <string name="PREF_GOOGLEPLUS_URL">https://plus.google.com/communities/101059137889634445614</string>
-
-    <string name="PREF_TWITTER">Twitter</string>
-    <string name="PREF_TWITTER_SUMMARY">Share on twitter</string>
-    <string name="PREF_TWITTER_URL">https://twitter.com/intent/tweet?text=I\'m+using+@VentooBike&amp;url=http://www.pebblebike.com</string>
+    <string name="PREF_ABOUT_SUMMARY"></string>
+    <string name="PREF_ABOUT_URL">https://github.com/daktak/jayps-AndroidApp</string>
 
     <string name="PREF_PEBBLE_STORE">Pebble Store</string>
     <string name="PREF_PEBBLE_STORE_SUMMARY">Please vote for the app</string>
-    <string name="PREF_PEBBLE_STORE_URL">pebble://appstore/529289cee07df1fa76000009</string>
+    <string name="PREF_PEBBLE_STORE_URL">https://apps.rebble.io/en_US/application/6a8533eb6b779600084ed8e1</string>
 
     <string name="PREF_DEBUG_TITLE">Debug</string>
     <string name="PREF_DEBUG_SUMMARY">More logs for developers</string>
 
     <string name="PREF_NAV_PLANNER_URL">http://pebblebike.com/planner/?utm_source=JayPSApp</string>
 
-    <string name="PREF_STRAVA_CATEGORIE_TITLE">Strava Integration</string>
-    <string name="PREF_STRAVA_CATEGORIE_SUMMARY"></string>
+    <string name="PREF_STRAVA_CATEGORIE_SUMMARY" />
     <string name="PREF_STRAVA_TITLE">Strava</string>
-    <string name="PREF_STRAVA_DELETE_IF_EXISTS_DURING_UPLOAD_TITLE">Delete if already exists</string>
-    <string name="PREF_STRAVA_DELETE_IF_EXISTS_DURING_UPLOAD_SUMMARY">During upload, delete a previously uploaded track (this will avoid error if you try to upload a track, continue the record and upload it again)</string>
-    <string name="PREF_STRAVA_NOTIFICATION_TITLE">Notification</string>
-    <string name="PREF_STRAVA_NOTIFICATION_SUMMARY">Display a notification on your Pebble after each upload</string>
+    <string name="PREF_STRAVA_SESSION_TITLE">Strava session cookie</string>
+    <string name="PREF_STRAVA_SESSION_SUMMARY">Paste the value of the _strava4_session cookie from a logged-in Strava session</string>
     <string name="STRAVA_AUTO_TITLE">Automatic upload</string>
     <string name="STRAVA_AUTO_DIALOG_TITLE">Strava automatic upload</string>
     <string name="STRAVA_AUTO_DEFAULT">disable</string>
-    <string name="PREF_STRAVA_VENTOO_CLUB_TITLE">Strava JayPS Club</string>
-    <string name="PREF_STRAVA_VENTOO_CLUB_SUMMARY">Join other JayPS users</string>
+    <string name="TCX_ACTIVITY_TYPE_TITLE">TCX Activity Type</string>
+    <string name="TCX_ACTIVITY_TYPE_DIALOG_TITLE">Type of activity as set in TCX file</string>
+    <string name="TCX_ACTIVITY_TYPE_DEFAULT">Biking</string>
+    <string name="PREF_STRAVA_VENTOO_CLUB_TITLE">Strava KayPS Club</string>
+    <string name="PREF_STRAVA_VENTOO_CLUB_SUMMARY">Join other KayPS users</string>
     <string name="PREF_STRAVA_URL_VENTOO_CLUB">https://www.strava.com/clubs/ventoo</string>
 
     <string name="PREF_RUNKEEPER_CATEGORIE_TITLE">Runkeeper Integration</string>
-    <string name="PREF_RUNKEEPER_CATEGORIE_SUMMARY"></string>
+    <string name="PREF_RUNKEEPER_CATEGORIE_SUMMARY" />
     <string name="PREF_RUNKEEPER_TITLE">Runkeeper</string>
     <string name="RUNKEEPER_ACTIVITY_TYPE_TITLE">Activity</string>
     <string name="RUNKEEPER_ACTIVITY_TYPE_DIALOG_TITLE">Runkeeper activity</string>
@@ -152,23 +159,27 @@
     <string name="RUNKEEPER_AUTO_DIALOG_TITLE">Runkeeper automatic upload</string>
     <string name="RUNKEEPER_AUTO_DEFAULT">disable</string>
 
-    <string name="PREF_LIVE_TRACKING_JAYPS_CATEGORIE_TITLE">JayPS Live Tracking</string>
-    <string name="PREF_LIVE_TRACKING_JAYPS_CATEGORIE_SUMMARY"></string>
-    <string name="PREF_LIVE_TRACKING_JAYPS_TITLE">Live Tracking with JayPS</string>
-    <string name="PREF_LIVE_TRACKING_JAYPS_SUMMARY">Create your account: http://pebblebike.com/live</string>
-    <string name="PREF_LIVE_TRACKING_JAYPS_LOGIN_TITLE">Login</string>
-    <string name="PREF_LIVE_TRACKING_JAYPS_LOGIN_SUMMARY"></string>
-    <string name="PREF_LIVE_TRACKING_JAYPS_PASSWORD_TITLE">Password</string>
-    <string name="PREF_LIVE_TRACKING_JAYPS_PASSWORD_SUMMARY"></string>
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_CATEGORIE_TITLE">Nextcloud Live Tracking</string>
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_CATEGORIE_SUMMARY" />
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_TITLE">Live Tracking with Nextcloud</string>
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_SUMMARY">PhoneTrack Nextcloud app</string>
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_URL_TITLE">Nextcloud URL</string>
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_URL_SUMMARY" />
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_TOKEN_TITLE">Session Token</string>
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_TOKEN_SUMMARY" />
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_DEVICE_TITLE">Device Name</string>
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_DEVICE_SUMMARY" />
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_SHARE_TITLE">Share Nextcloud Tracking Link</string>
+    <string name="PREF_LIVE_TRACKING_NEXTCLOUD_SHARE_SUMMARY" />
 
     <string name="PREF_LIVE_TRACKING_MMT_CATEGORIE_TITLE">Map My Tracks Live Tracking</string>
-    <string name="PREF_LIVE_TRACKING_MMT_CATEGORIE_SUMMARY"></string>
+    <string name="PREF_LIVE_TRACKING_MMT_CATEGORIE_SUMMARY" />
     <string name="PREF_LIVE_TRACKING_MMT_TITLE">Live Tracking with Map My Tracks</string>
     <string name="PREF_LIVE_TRACKING_MMT_SUMMARY">http://www.mapmytracks.com</string>
     <string name="PREF_LIVE_TRACKING_MMT_LOGIN_TITLE">Login</string>
-    <string name="PREF_LIVE_TRACKING_MMT_LOGIN_SUMMARY"></string>
+    <string name="PREF_LIVE_TRACKING_MMT_LOGIN_SUMMARY" />
     <string name="PREF_LIVE_TRACKING_MMT_PASSWORD_TITLE">Password</string>
-    <string name="PREF_LIVE_TRACKING_MMT_PASSWORD_SUMMARY"></string>
+    <string name="PREF_LIVE_TRACKING_MMT_PASSWORD_SUMMARY" />
 
     <string name="PREF_CHANGE_LOG_TITLE">Change Log</string>
     <string name="PREF_CHANGE_LOG_SUMMARY">Displays changes history</string>
@@ -183,33 +194,9 @@
     <string name="ble_stop">Stop</string>
     <string name="ble_unknown_characteristic">Unknown characteristic</string>
     <string name="ble_unknown_service">Unknown service</string>
-    <string name="PREF_GOOGLE_FIT_TITLE">Google Fit</string>
-    <string name="PREF_GOOGLE_FIT_SUMMARY">Enable Google Fit recording for all your JayPS activity</string>
-
-    <!-- Canvas Plugin -->
-    <string-array name="canvas_format_mask_descs">
-        <item>Distance</item>
-        <item>Altitude</item>
-        <item>Ascent</item>
-        <item>Bearing</item>
-        <item>Elapsed time</item>
-        <item>Average speed</item>
-        <item>Speed</item>
-        <item>Max speed</item>
-        <item>Latitude</item>
-        <item>Longitude</item>
-        <item>Ascent rate</item>
-        <item>Number of ascents</item>
-        <item>Slope</item>
-        <item>Accuracy</item>
-        <item>Heart rate</item>
-        <item>Cycling Cadence</item>
-        <item>Running Cadence</item>
-        <item>Temperature</item>
-    </string-array>
 
     <!-- messages -->
-    <string name="message_pebble_new_watchapp">A new watchapp is available. Please install it from the JayPS android application settings</string>
+    <string name="message_pebble_new_watchapp">A new watchapp is available. Please install it from the KayPS android application settings</string>
 
     <!-- strava/runkeeper -->
     <string name="token_strava">strava</string>
@@ -220,5 +207,104 @@
 
     <string name="parse_server_url">http://s.jayps.fr/index.php</string>
     <string name="parse_app_id">413475423</string>
+
+    <string name="alert_google_play_not_available">Google Play Services is not available</string>
+    <string name="alert_gps_off_enable_it">GPS is disabled in your device. Would you like to enable it?</string>
+    <string name="alert_gps_go_to_settings">Goto Settings Page To Enable GPS</string>
+    <string name="alert_tracks_gpx_export">Please enable tracks in the settings to save GPX before using the export</string>
+    <string name="alert_open_gpx_file">Open a GPX file</string>
+    <string name="alert_select_txt_file">Select txt file</string>
+    <string name="alert_unable_to_open_file">Impossible to open file</string>
+    <string name="alert_route_loaded">Route loaded</string>
+    <string name="alert_nav_stopped">Navigation was stopped</string>
+    <string name="alert_nav_not_started">The navigation was not started</string>
+    <string name="pref_choose_sensor">Click to choose a sensor</string>
+    <string name="strava_upload_description">GPS track generated by JayPS, http://www.pebblebike.com</string>
+    <string name="export_gpx_extra_text">GPS track generated by JayPS, http://www.pebblebike.com</string>
+    <string name="strava_upload_success">Your activity has been created</string>
+    <string name="runkeeper_upload_success">Your activity has been created</string>
+    <string name="alert_generating_file_please_wait">Please wait while generating the file</string>
+    <string name="PREF_PRESSURE_SENSOR_AVAILABLE">Pressure sensor available</string>
+    <string name="PREF_NAV_SCREEN_TITLE">Navigation</string>
+    <string name="PREF_ADV_SCREEN_TITLE">Advanced</string>
+    <string name="PREF_PRESSURE_SENSOR_NOT_AVAILABLE">No pressure sensor</string>
+    <string name="PREF_EXPORT_EMAIL_TITLE">Export email</string>
+    <string name="PREF_EXPORT_EMAIL_SUMMARY">Email address to export your gpx file</string>
+
+    <string name="indoor_mode_map_disabled">Map disabled in indoor mode</string>
+
+    <!-- Dashboard / Map (Compose) -->
+    <string name="dashboard_ready_title">Ready to ride</string>
+    <string name="dashboard_ready_subtitle">Tap START — GPS + sensors will appear here live on your watch &amp; phone</string>
+    <string name="dashboard_pace">PACE</string>
+    <string name="dashboard_speed">SPEED</string>
+    <string name="dashboard_gps_off">GPS OFF</string>
+    <string name="dashboard_elapsed">ELAPSED</string>
+    <string name="dashboard_distance">DISTANCE</string>
+    <string name="dashboard_ascent">ASCENT</string>
+    <string name="dashboard_time">TIME</string>
+    <string name="dashboard_max_speed">MAX SPEED</string>
+    <string name="dashboard_heart_rate">HEART RATE</string>
+    <string name="dashboard_cadence">CADENCE</string>
+    <string name="dashboard_power">POWER</string>
+    <string name="dashboard_elevation">ELEVATION</string>
+    <string name="dashboard_no_elevation">No elevation yet</string>
+    <string name="dashboard_avg_format">avg %1$s %2$s</string>
+    <string name="map_title">MAP</string>
+    <string name="map_no_track">No track yet</string>
+    <string name="map_one_point">1 point</string>
+    <string name="map_points">%d points</string>
+    <string name="map_center">Center</string>
+    <string name="map_placeholder">Start an activity — breadcrumb trail will appear here</string>
+    <string name="placeholder_dash">—</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- Settings Compose groups (new, plus reuse existing PREF_*) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_general_title">General</string>
+    <string name="settings_tracks_units_title">Tracks &amp; Units</string>
+    <string name="settings_tracks_units_summary">Units, GPX, autostart</string>
+    <string name="settings_sensors_title">Sensors</string>
+    <string name="settings_sensors_summary">GPS, HRM/CSC, Altitude, Lights</string>
+    <string name="settings_navigation_title">Navigation</string>
+    <string name="settings_navigation_summary">Follow a route</string>
+    <string name="settings_integration_title">Integration</string>
+    <string name="settings_integration_summary">Strava, Live Tracking, OruxMaps</string>
+    <string name="settings_advanced_title">Advanced</string>
+    <string name="settings_advanced_summary">Debug options</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_summary">More information</string>
+    <string name="settings_install_title">Install</string>
+    <string name="settings_units_title">Units</string>
+    <string name="settings_tracks_title">Tracks</string>
+    <string name="settings_autostart_title">Autostart</string>
+    <string name="settings_gps_title">GPS</string>
+    <string name="settings_ble_title">BLE Heart Rate / CSC</string>
+    <string name="settings_altitude_title">Altitude</string>
+    <string name="settings_nav_load_route">Start navigation - Load route</string>
+    <string name="settings_nav_load_route_summary">Import GPX file</string>
+    <string name="settings_nav_stop">Stop navigation</string>
+    <string name="settings_nav_stop_summary">Stop current navigation</string>
+    <string name="settings_nav_online_planner">Online planner</string>
+    <string name="settings_nav_online_summary">Create route with Google Directions</string>
+    <string name="settings_nav_export_orux">Export to OruxMaps</string>
+    <string name="settings_nav_export_summary">Export current route to OruxMaps</string>
+    <string name="settings_live_nextcloud">Nextcloud Live Tracking</string>
+    <string name="settings_live_mmt">Map My Tracks Live Tracking</string>
+    <string name="settings_orux_integration">OruxMaps Integration</string>
+    <string name="settings_strava">Strava</string>
+    <string name="settings_advanced_debug">Debug</string>
+    <string name="dashboard_no_hr_data">No heart rate yet</string>
+    <string name="dashboard_no_power_data">No power yet</string>
+    <string name="dashboard_no_cadence_data">No cadence yet</string>
+    <string name="strava_not_set">Not set</string>
+    <string name="strava_set_length">Session set (length %d)</string>
+    <string name="autostart_lights_title">Autostart lights with GPS</string>
+    <string name="autostart_lights_summary">Day Flash on Start, Off on Stop</string>
+    <string name="autostart_gopro_title">Autostart GoPro with GPS</string>
+    <string name="autostart_gopro_summary">Record on Start, Stop on Stop</string>
+    <string name="gopro_wake_record">Wake &amp; Record</string>
+    <string name="gopro_wake_photo">Wake &amp; Photo</string>
 
 </resources>

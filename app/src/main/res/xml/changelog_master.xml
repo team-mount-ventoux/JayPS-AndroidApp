@@ -1,5 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog>
+    <release version="26.9.next" versioncode="511" >
+        <change>New UI</change>
+        <change>Openstreetmap with breadcrumbs</change>
+        <change>GoPro: start/stop recording from dashbard</change>
+        <change>Bluetooth lights: change mode from dashboard</change>
+    </release>
+    <release version="26.9.0" versioncode="510" >
+        <change><![CDATA[<b>Cycling power meter</b><br/>
+            - support for Bluetooth power meters (watts, average, max and normalized power)]]></change>
+        <change><![CDATA[<b>Pebble heart rate</b><br/>
+            - use the Pebble 2 HR / Pebble Time 2 built-in heart rate sensor as the HR source]]></change>
+        <change><![CDATA[<b>Automatic activity detection</b><br/>
+            - GPS can now start and stop automatically based on your movement<br/>
+            - new option to also trigger on walking/running (Settings)]]></change>
+        <change><![CDATA[<b>Indoor mode</b><br/>
+            - track indoor sessions without GPS: time keeps running while stationary, speed and distance come from sensors]]></change>
+    </release>
+    <release version="26.8.0" versioncode="500" >
+        <change><![CDATA[<b>Update to use new libpebble</b><br/>
+            - Migrate from the abandoned com.getpebble:pebblekit to the Rebble pebblekit2 client for modern Pebble communication]]></change>
+        <change><![CDATA[<b>Strava upload</b><br/>
+            - go in the settings to grant the access to Strava via session cookie<br/>
+            - upload manually from the menu or automatically at the end of the track]]></change>
+        <change><![CDATA[<b>Nextcloud PhoneTrack live tracking</b><br/>
+            - share your live location with a Nextcloud PhoneTrack instance]]></change>
+        <change>GoPro: start/stop recording</change>
+        <change>Support for bluetooth lights</change>
+        <change>Support for up to 6 sensors</change>
+    </release>
     <release version="3.0.0" versioncode="401" >
         <change><![CDATA[<b>New name for the app. Ventoo is now JayPS!</b>]]></change>
     </release>

@@ -15,8 +15,8 @@ import java.util.concurrent.TimeUnit;
 
 import fr.jayps.android.AdvancedLocation;
 
-import static org.mockito.Matchers.anyDouble;
-import static org.mockito.Matchers.anyFloat;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -56,7 +56,7 @@ public class GPSSensorEventListenerTest extends AndroidTestCase {
         float[] data = new float[] {1.0f};
         _listener.sensorChanged(Sensor.TYPE_PRESSURE, data);
 
-        verify(_mockAdvancedLocation,times(1)).onAltitudeChanged(anyFloat());
+        verify(_mockAdvancedLocation,times(1)).onAltitudeChanged(anyDouble());
     }
 
     @SmallTest
@@ -73,7 +73,7 @@ public class GPSSensorEventListenerTest extends AndroidTestCase {
         float[] data = new float[] {1.0f};
         _listener.sensorChanged(Sensor.TYPE_ACCELEROMETER, data);
 
-        verify(_mockAdvancedLocation,times(0)).onAltitudeChanged(anyFloat());
+        verify(_mockAdvancedLocation,times(0)).onAltitudeChanged(anyDouble());
     }
 
     @SmallTest

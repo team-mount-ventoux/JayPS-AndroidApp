@@ -21,7 +21,6 @@
         <item>Adaptative Normal (3s-30s)</item>
         <item>Adaptative Medium (3s-30s)</item>
         <item>Adaptative Low (5s-30s)</item>
-        <item>High (500ms)</item>
         <item>Normal (1s)</item>
         <item>2s</item>
         <item>5s</item>
@@ -32,7 +31,6 @@
         <item>103000</item>
         <item>203000</item>
         <item>305000</item>
-        <item>500</item>
         <item>1000</item>
         <item>2000</item>
         <item>5000</item>
@@ -47,34 +45,6 @@
     <string-array name="STRAVA_AUTO_ENTRY_VALUES">
         <item>disable</item>
         <item>end_track</item>
-    </string-array>
-
-    <string-array name="RUNKEEPER_AUTO_ENTRIES">
-        <item>Disable</item>
-        <item>At the end of the track</item>
-    </string-array>
-    <string-array name="RUNKEEPER_AUTO_ENTRY_VALUES">
-        <item>disable</item>
-        <item>end_track</item>
-    </string-array>
-
-    <string-array name="RUNKEEPER_ACTIVITY_TYPE_ENTRIES">
-        <item>Running</item>
-        <item>Cycling</item>
-        <item>Hiking</item>
-        <item>Walking</item>
-        <item>Mountain Biking</item>
-        <item>Cross-Country Skiing</item>
-        <item>Other</item>
-    </string-array>
-    <string-array name="RUNKEEPER_ACTIVITY_TYPE_ENTRY_VALUES">
-        <item>Running</item>
-        <item>Cycling</item>
-        <item>Hiking</item>
-        <item>Walking</item>
-        <item>Mountain Biking</item>
-        <item>Cross-Country Skiing</item>
-        <item>Other</item>
     </string-array>
 
     <string-array name="ORUXMAPS_AUTO_ENTRIES">
@@ -92,17 +62,6 @@
         <item>auto</item>
     </string-array>
 
-    <string-array name="CANVAS_MODE_ENTRIES">
-        <item>Disable</item>
-        <item>Canvas only</item>
-        <item>Canvas + JayPS Watchapp</item>
-    </string-array>
-    <string-array name="CANVAS_MODE_ENTRY_VALUES">
-        <item>disable</item>
-        <item>canvas_only</item>
-        <item>canvas_and_pbw</item>
-    </string-array>
-
     <string-array name="PREF_BLE_HRM_ZONE_NOTIFICATION_MODE_ENTRIES">
         <item>Disable</item>
         <item>Vibrate at every zone change (at least 30s in the previous zone)</item>
@@ -112,6 +71,56 @@
         <item>0</item>
         <item>1</item>
         <item>2</item>
+    </string-array>
+
+    <string-array name="TCX_ACTIVITY_TYPE_ENTRIES">
+        <item>Biking</item>
+        <item>Running</item>
+        <item>Other</item>
+    </string-array>
+    <string-array name="TCX_ACTIVITY_TYPE_VALUES">
+        <item>Biking</item>
+        <item>Running</item>
+        <item>Other</item>
+    </string-array>
+
+    <string-array name="CSC_WHEEL_PRESET_ENTRIES">
+        <item>Custom</item>
+        <item>29" 2.6</item>
+        <item>29" 2.4</item>
+        <item>29" 2.2</item>
+        <item>700c 55mm</item>
+        <item>700c 50mm</item>
+        <item>700c 45mm</item>
+        <item>700c 40mm</item>
+        <item>700c 35mm</item>
+        <item>700c 32mm</item>
+        <item>700c 30mm</item>
+        <item>700c 28mm</item>
+        <item>700c 25mm</item>
+        <item>27.5" 2.2</item>
+        <item>27.5" 2.4</item>
+        <item>27.5" 2.6</item>
+        <item>650b 45mm</item>
+    </string-array>
+    <string-array name="CSC_WHEEL_PRESET_ENTRY_VALUES">
+        <item></item>
+        <item>2366</item>
+        <item>2333</item>
+        <item>2302</item>
+        <item>2325</item>
+        <item>2293</item>
+        <item>2234</item>
+        <item>2203</item>
+        <item>2168</item>
+        <item>2155</item>
+        <item>2146</item>
+        <item>2136</item>
+        <item>2105</item>
+        <item>2183</item>
+        <item>2216</item>
+        <item>2246</item>
+        <item>2199</item>
     </string-array>
 
 </resources>

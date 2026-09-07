@@ -6,11 +6,13 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.preference.EditTextPreference;
 import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceActivity;
@@ -22,15 +24,13 @@ import com.njackson.R;
 import com.njackson.application.PebbleBikeApplication;
 import com.njackson.events.BleServiceCommand.BleSensorData;
 import com.njackson.events.GPSServiceCommand.ChangeRefreshInterval;
+import com.njackson.events.GPSServiceCommand.ChangeIndoorMode;
+import com.njackson.events.PebbleServiceCommand.HrMonitorEnable;
 import com.njackson.events.GPSServiceCommand.ResetGPSState;
 import com.njackson.gps.Navigator;
 import com.njackson.state.IGPSDataStore;
-import com.njackson.upload.RunkeeperUpload;
-import com.njackson.upload.StravaUpload;
 import com.njackson.utils.gpx.GpxExport;
 import com.njackson.utils.services.IServiceStarter;
-import com.njackson.utils.watchface.IInstallWatchFace;
-import com.njackson.utils.messages.ToastMessageMaker;
 import com.squareup.otto.Bus;
 import com.squareup.otto.Subscribe;
 
@@ -48,8 +48,8 @@ import fr.jayps.android.AdvancedLocation;
 public class SettingsActivity extends PreferenceActivity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private static final String TAG = "PB-SettingsActivity";
+    public  static final int max_ble_devices = 6;
 
-    @Inject IInstallWatchFace _installWatchFace;
     @Inject SharedPreferences _sharedPreferences;
     @Inject IGPSDataStore _dataStore;
     @Inject IServiceStarter _serviceStarter;
@@ -64,19 +64,13 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
 
         addPreferencesFromResource(R.xml.preferences);
 
+        setNextcloudShareLink(true);
+
         Preference installPreference = findPreference("INSTALL_WATCHFACE");
         installPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
             @Override
             public boolean onPreferenceClick(Preference preference) {
-                _installWatchFace.execute(getApplicationContext(), new ToastMessageMaker(), getApplicationContext().getString(R.string.PREF_INSTALL_WATCHFACE_URL));
-                return true;
-            }
-        });
-        Preference installPreferenceNl = findPreference("INSTALL_WATCHFACE_NL");
-        installPreferenceNl.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-            @Override
-            public boolean onPreferenceClick(Preference preference) {
-                _installWatchFace.execute(getApplicationContext(), new ToastMessageMaker(), getApplicationContext().getString(R.string.PREF_INSTALL_WATCHFACE_NL_URL));
+                openUrl(getApplicationContext().getString(R.string.PREF_INSTALL_WATCHFACE_URL), null);
                 return true;
             }
         });
@@ -107,7 +101,15 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
         exportGPXPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
             @Override
             public boolean onPreferenceClick(Preference preference) {
-                GpxExport.export(getApplicationContext(), _sharedPreferences.getBoolean("ADVANCED_GPX", false));
+                GpxExport.export(getApplicationContext(), _sharedPreferences.getBoolean("ADVANCED_GPX", false), _sharedPreferences.getString("EXPORT_EMAIL", ""), "gpx", "");
+                return true;
+            }
+        });
+        Preference exportTCXPreference = findPreference("EXPORT_TCX");
+        exportTCXPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+            @Override
+            public boolean onPreferenceClick(Preference preference) {
+                GpxExport.export(getApplicationContext(), _sharedPreferences.getBoolean("ADVANCED_GPX", false), _sharedPreferences.getString("EXPORT_EMAIL", ""), "tcx", _sharedPreferences.getString("TCX_ACTIVITY_TYPE", "Biking"));
                 return true;
             }
         });
@@ -144,9 +146,9 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
         Preference pref = findPreference("PREF_PRESSURE_INFO");
         SensorManager mSensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         if (mSensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE) != null){
-            pref.setSummary("Pressure sensor available");
+            pref.setSummary(R.string.PREF_PRESSURE_SENSOR_AVAILABLE);
         } else {
-            pref.setSummary("No pressure sensor");
+            pref.setSummary(R.string.PREF_PRESSURE_SENSOR_NOT_AVAILABLE);
         }
 
         pref = findPreference("PREF_GEOID_HEIGHT_INFO");
@@ -163,42 +165,22 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
         if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
             && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN_MR2 // BLE requires 4.3 (Api level 18)
         ) {
-
-            Preference pref_ble1 = findPreference("PREF_BLE1");
-            pref_ble1.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-                @Override
-                public boolean onPreferenceClick(Preference preference) {
-                    if (preference.getKey().equals("PREF_BLE1")) {
-                        final Intent intent = new Intent(getApplicationContext(), HRMScanActivity.class);
-                        startActivityForResult(intent, 1);
+            
+            for (int i = 1; i<=max_ble_devices; i++) {
+                final int intent_start = i;
+                final String pref_ble_string = "PREF_BLE"+i;
+                Preference pref_ble = findPreference(pref_ble_string);
+                pref_ble.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                    @Override
+                    public boolean onPreferenceClick(Preference preference) {
+                        if (preference.getKey().equals(pref_ble_string)) {
+                            final Intent intent = new Intent(getApplicationContext(), HRMScanActivity.class);
+                            startActivityForResult(intent, intent_start);
+                        }
+                        return false;
                     }
-                    return false;
-                }
-            });
-
-            Preference pref_ble2 = findPreference("PREF_BLE2");
-            pref_ble2.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-                @Override
-                public boolean onPreferenceClick(Preference preference) {
-                    if (preference.getKey().equals("PREF_BLE2")) {
-                        final Intent intent = new Intent(getApplicationContext(), HRMScanActivity.class);
-                        startActivityForResult(intent, 2);
-                    }
-                    return false;
-                }
-            });
-
-            Preference pref_ble3 = findPreference("PREF_BLE3");
-            pref_ble3.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-                @Override
-                public boolean onPreferenceClick(Preference preference) {
-                    if (preference.getKey().equals("PREF_BLE3")) {
-                        final Intent intent = new Intent(getApplicationContext(), HRMScanActivity.class);
-                        startActivityForResult(intent, 3);
-                    }
-                    return false;
-                }
-            });
+                });
+            }
         }
         final Activity _activity = this;
         Preference pref_nav_load_route = findPreference("PREF_LOAD_ROUTE");
@@ -207,16 +189,16 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
             public boolean onPreferenceClick(Preference preference) {
                 if (preference.getKey().equals("PREF_LOAD_ROUTE")) {
                     _navigator.debugLevel = _sharedPreferences.getBoolean("PREF_DEBUG", false) ? 1 : 0;
-                    Toast.makeText(getApplicationContext(), "Open a GPX file", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getApplicationContext(), R.string.alert_open_gpx_file, Toast.LENGTH_SHORT).show();
 
                     Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                     intent.setType("*/*");
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     try {
-                        startActivityForResult(Intent.createChooser(intent, "Select txt file"), Constants.CODE_LOAD_GPX);
+                        startActivityForResult(Intent.createChooser(intent, getString(R.string.alert_select_txt_file)), Constants.CODE_LOAD_GPX);
                     } catch (android.content.ActivityNotFoundException ex) {
                         // Potentially direct the user to the Market with a Dialog
-                        Toast.makeText(getApplicationContext(), "Impossible to open file", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getApplicationContext(), R.string.alert_unable_to_open_file, Toast.LENGTH_SHORT).show();
                     }
                 }
                 return false;
@@ -229,9 +211,9 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
                 if (preference.getKey().equals("PREF_NAV_STOP")) {
                     if (_navigator.getNbPoints() > 0) {
                         _navigator.clearRoute();
-                        Toast.makeText(getApplicationContext(), "Navigation was stopped", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getApplicationContext(), R.string.alert_nav_stopped, Toast.LENGTH_SHORT).show();
                     } else {
-                        Toast.makeText(getApplicationContext(), "The navigation was not started", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(getApplicationContext(), R.string.alert_nav_not_started, Toast.LENGTH_SHORT).show();
                     }
                 }
                 return false;
@@ -290,65 +272,41 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
             }
         });
 
-        Preference pref_strava = findPreference("PREF_STRAVA");
-        pref_strava.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+        setupLinkPreference("INSTALL_WATCHFACE_DEEPLINK", getString(R.string.PREF_INSTALL_WATCHFACE_DEEPLINK_URL), getString(R.string.PREF_INSTALL_WATCHFACE_URL));
+        setupLinkPreference("ORUXMAPS_URL", getString(R.string.PREF_ORUXMAPS_URL), null);
+        setupLinkPreference("about", getString(R.string.PREF_ABOUT_URL), null);
+        setupLinkPreference("pebble_store", getString(R.string.PREF_PEBBLE_STORE_URL), "http://www.pebblebike.com");
+
+    }
+    private void setupLinkPreference(String key, String url, String fallback) {
+        Preference p = findPreference(key);
+        if (p == null) return;
+        p.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
             @Override
             public boolean onPreferenceClick(Preference preference) {
-                if (preference.getKey().equals("PREF_STRAVA")) {
-                    Intent mIntent = new Intent(getApplicationContext(), UploadActivity.class);
-                    mIntent.putExtra("type", "strava");
-                    startActivity(mIntent);
-                }
-                return false;
-            }
-        });
-        Preference pref_runkeeper = findPreference("PREF_RUNKEEPER");
-        pref_runkeeper.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-            @Override
-            public boolean onPreferenceClick(Preference preference) {
-                if (preference.getKey().equals("PREF_RUNKEEPER")) {
-                    Intent mIntent = new Intent(getApplicationContext(), UploadActivity.class);
-                    mIntent.putExtra("type", "runkeeper");
-                    startActivity(mIntent);
-                }
-                return false;
-            }
-        });
-        Preference pref_upload_strava = findPreference("PREF_UPLOAD_STRAVA");
-        pref_upload_strava.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-            @Override
-            public boolean onPreferenceClick(Preference preference) {
-                if (_sharedPreferences.getBoolean("ENABLE_TRACKS", false)) {
-                    if (!_sharedPreferences.getString("strava_token", "").isEmpty()) {
-                        StravaUpload strava_upload = new StravaUpload(_activity);
-                        strava_upload.upload(_sharedPreferences.getString("strava_token", ""));
-                    } else {
-                        Toast.makeText(getApplicationContext(), "Please configure Strava in the settings before using the upload", Toast.LENGTH_SHORT).show();
-                    }
-                } else {
-                    Toast.makeText(getApplicationContext(), "Please enable tracks in the settings to save GPX before using the upload to Strava", Toast.LENGTH_SHORT).show();
-                }
-                return true;
-            }
-        });
-        Preference pref_upload_runkeeper = findPreference("PREF_UPLOAD_RUNKEEPER");
-        pref_upload_runkeeper.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-            @Override
-            public boolean onPreferenceClick(Preference preference) {
-                if (_sharedPreferences.getBoolean("ENABLE_TRACKS", false)) {
-                    if (!_sharedPreferences.getString("runkeeper_token", "").isEmpty()) {
-                        RunkeeperUpload runkeeper_upload = new RunkeeperUpload(_activity);
-                        runkeeper_upload.upload(_sharedPreferences.getString("runkeeper_token", ""));
-                    } else {
-                        Toast.makeText(getApplicationContext(), "Please configure Runkeeper in the settings before using the upload", Toast.LENGTH_SHORT).show();
-                    }
-                } else {
-                    Toast.makeText(getApplicationContext(), "Please enable tracks in the settings to save GPX before using the upload to Runkeeper", Toast.LENGTH_SHORT).show();
-                }
+                openUrl(url, fallback);
                 return true;
             }
         });
     }
+
+    private void openUrl(String url, String fallback) {
+        if (startView(url)) return;
+        if (fallback != null && !fallback.isEmpty() && startView(fallback)) return;
+        Toast.makeText(getApplicationContext(), "No application available to open this link", Toast.LENGTH_SHORT).show();
+    }
+
+    private boolean startView(String url) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        try {
+            startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            // no handler for this intent; caller may try a fallback
+            return false;
+        }
+    }
+
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == Constants.CODE_LOAD_GPX) {
             if (data != null) {
@@ -378,15 +336,11 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
             }
 
             SharedPreferences.Editor editor = _sharedPreferences.edit();
-            if (sensorNumber == 2) {
-                editor.putString("hrm_name2", hrm_name);
-                editor.putString("hrm_address2", hrm_address);
-            } else if (sensorNumber == 3) {
-                editor.putString("hrm_name3", hrm_name);
-                editor.putString("hrm_address3", hrm_address);
-            } else {
-                editor.putString("hrm_name", hrm_name);
-                editor.putString("hrm_address", hrm_address);
+            for (int i = 1; i<=max_ble_devices; i++) {
+                if (sensorNumber == i) {
+                    editor.putString("hrm_name"+i, hrm_name);
+                    editor.putString("hrm_address"+i, hrm_address);
+                }
             }
             editor.commit();
 
@@ -401,25 +355,29 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
     }
     @Subscribe
     public void onNewBleSensorData(BleSensorData event) {
-        String key = "PREF_BLE1";
-        int bleNumber = 1;
-        if (event.getBleAddress().equals(_sharedPreferences.getString("hrm_address2", ""))) {
-            key = "PREF_BLE2";
-            bleNumber = 2;
-        } else if (event.getBleAddress().equals(_sharedPreferences.getString("hrm_address3", ""))) {
-            key = "PREF_BLE3";
-            bleNumber = 3;
-        }
-        switch (event.getType()) {
-            case BleSensorData.SENSOR_HRM:
-                setBleTitle(getApplicationContext().getString(R.string.PREF_BLE_TITLE) + " " + bleNumber + " - Heart rate: " + event.getHeartRate(), key);
-                break;
-            case BleSensorData.SENSOR_CSC_CADENCE:
-                setBleTitle(getApplicationContext().getString(R.string.PREF_BLE_TITLE) + " " + bleNumber +  " - Cadence: " + event.getCyclingCadence(), key);
-                break;
-            case BleSensorData.SENSOR_RSC:
-                setBleTitle(getApplicationContext().getString(R.string.PREF_BLE_TITLE) + " " + bleNumber + " - Cadence: " + event.getRunningCadence(), key);
-                break;
+        String address = event.getBleAddress();
+        if (address == null || address.isEmpty()) return;
+
+        for (int i = 1; i <= max_ble_devices; i++) {
+            String stored = _sharedPreferences.getString("hrm_address" + i, "");
+            if (!address.equals(stored)) continue;
+
+            String key = "PREF_BLE" + i;
+            switch (event.getType()) {
+                case BleSensorData.SENSOR_HRM:
+                    setBleTitle(getApplicationContext().getString(R.string.PREF_BLE_TITLE) + " " + i + " - Heart rate: " + event.getHeartRate(), key);
+                    break;
+                case BleSensorData.SENSOR_CSC_CADENCE:
+                    setBleTitle(getApplicationContext().getString(R.string.PREF_BLE_TITLE) + " " + i + " - Cadence: " + event.getCyclingCadence(), key);
+                    break;
+                case BleSensorData.SENSOR_RSC:
+                    setBleTitle(getApplicationContext().getString(R.string.PREF_BLE_TITLE) + " " + i + " - Cadence: " + event.getRunningCadence(), key);
+                    break;
+                case BleSensorData.SENSOR_POWER:
+                    setBleTitle(getApplicationContext().getString(R.string.PREF_BLE_TITLE) + " " + i + " - Power: " + event.getPower() + "W", key);
+                    break;
+            }
+            break;
         }
     }
 
@@ -432,13 +390,12 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
 
         setUnitsSummary();
         setRefreshSummary(_sharedPreferences.getString("REFRESH_INTERVAL", String.valueOf(Constants.REFRESH_INTERVAL_DEFAULT)));
-        setLoginJaypsSummary();
+        filterRefreshIntervalEntries(_sharedPreferences.getBoolean(Constants.PREF_INDOOR_MODE, false));
+        setLoginNextcloudSummary();
         setLoginMmtSummary();
         setLiveSummary();
-        setStravaSummary();
-        setRunkeeperSummary();
         setOruxMapsSummary();
-        setCanvasSummary();
+        setStravaSummary();
         setHrmSummary();
     }
 
@@ -457,6 +414,11 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
         if (s.equals("UNITS_OF_MEASURE")) {
             setUnitsSummary();
         }
+        if (s.equals("TCX_ACTIVITY_TYPE")) {
+            ListPreference tcx_activity = (ListPreference) findPreference("TCX_ACTIVITY_TYPE");
+            CharSequence listDesc = tcx_activity.getEntry();
+            tcx_activity.setSummary(listDesc);
+        }
         if (s.equals("REFRESH_INTERVAL")) {
             int refresh_interval = 0;
             try {
@@ -470,9 +432,9 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
         if (s.equals("LIVE_TRACKING") || s.equals("LIVE_TRACKING_MMT")) {
             setLiveSummary();
         }
-        if (s.equals("LIVE_TRACKING_LOGIN")) {
+        if (s.equals("LIVE_TRACKING_URL")) {
             setLiveSummary();
-            setLoginJaypsSummary();
+            setLoginNextcloudSummary();
         }
         if (s.equals("LIVE_TRACKING_MMT_LOGIN")) {
             setLiveSummary();
@@ -481,20 +443,35 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
         if (s.equals("LIVE_TRACKING_PASSWORD") || s.equals("LIVE_TRACKING_MMT_PASSWORD")) {
             setLiveSummary();
         }
-        if (s.equals("STRAVA_AUTO")) {
-            setStravaSummary();
-        }
-        if (s.equals("RUNKEEPER_AUTO") || s.equals("RUNKEEPER_ACTIVITY_TYPE")) {
-            setRunkeeperSummary();
+        if (s.equals("LIVE_TRACKING_TOKEN") || s.equals("LIVE_TRACKING_DEVICE")) {
+            setLiveSummary();
         }
         if (s.equals("ORUXMAPS_AUTO")) {
             setOruxMapsSummary();
         }
-        if (s.equals("CANVAS_MODE")) {
-            setCanvasSummary();
+        if (s.equals("STRAVA_SESSION") || s.equals("STRAVA_AUTO")) {
+            setStravaSummary();
         }
         if (s.equals("PREF_BLE_HRM_HRMAX")) {
             setHrmSummary();
+        }
+        if (s.equals(Constants.PREF_PEBBLE_HRM)) {
+            int enabled = _sharedPreferences.getBoolean(Constants.PREF_PEBBLE_HRM, false) ? 1 : 0;
+            _bus.post(new HrMonitorEnable(enabled));
+        }
+        if (s.equals(Constants.PREF_INDOOR_MODE)) {
+            boolean indoor = _sharedPreferences.getBoolean(Constants.PREF_INDOOR_MODE, false);
+            handleIndoorModeChange(indoor, true);
+        }
+        if (s.equals("PREF_BLE_CSC_WHEEL_PRESET")) {
+            String preset = sharedPreferences.getString("PREF_BLE_CSC_WHEEL_PRESET", "");
+            if (!preset.isEmpty()) {
+                EditTextPreference wheelSize = (EditTextPreference) findPreference("PREF_BLE_CSC_WHEEL_SIZE");
+                if (wheelSize != null) {
+                    wheelSize.setText(preset);
+                    wheelSize.setSummary(preset + " mm");
+                }
+            }
         }
     }
 
@@ -540,10 +517,69 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
 
     }
 
-    private void setLoginJaypsSummary() {
-        String login = _sharedPreferences.getString("LIVE_TRACKING_LOGIN", "");
-        Preference loginPref = findPreference("LIVE_TRACKING_LOGIN");
-        loginPref.setSummary(login);
+    private void handleIndoorModeChange(boolean indoor, boolean rememberPrev) {
+        ListPreference refreshPref = (ListPreference) findPreference("REFRESH_INTERVAL");
+        String current = _sharedPreferences.getString("REFRESH_INTERVAL", String.valueOf(Constants.REFRESH_INTERVAL_DEFAULT));
+        boolean adaptive = current.equals("103000") || current.equals("203000") || current.equals("305000");
+        if (indoor) {
+            if (adaptive && rememberPrev) {
+                SharedPreferences.Editor ed = _sharedPreferences.edit();
+                ed.putString("INDOOR_MODE_PREV_REFRESH", current);
+                ed.commit();
+            }
+            if (adaptive) {
+                SharedPreferences.Editor ed = _sharedPreferences.edit();
+                ed.putString("REFRESH_INTERVAL", "1000");
+                ed.commit();
+                _bus.post(new ChangeRefreshInterval(1000));
+                setRefreshSummary("1000");
+            }
+        } else {
+            String prev = _sharedPreferences.getString("INDOOR_MODE_PREV_REFRESH", "");
+            if (!prev.isEmpty()) {
+                SharedPreferences.Editor ed = _sharedPreferences.edit();
+                ed.putString("REFRESH_INTERVAL", prev);
+                ed.remove("INDOOR_MODE_PREV_REFRESH");
+                ed.commit();
+                try {
+                    _bus.post(new ChangeRefreshInterval(Integer.valueOf(prev)));
+                } catch (NumberFormatException nfe) {
+                    // ignore
+                }
+                setRefreshSummary(prev);
+            }
+        }
+        filterRefreshIntervalEntries(indoor);
+        _bus.post(new ChangeIndoorMode(indoor));
+    }
+
+    private void filterRefreshIntervalEntries(boolean indoor) {
+        ListPreference refreshPref = (ListPreference) findPreference("REFRESH_INTERVAL");
+        if (refreshPref == null) return;
+        if (indoor) {
+            CharSequence[] allEntries = refreshPref.getEntries();
+            CharSequence[] allValues = refreshPref.getEntryValues();
+            java.util.ArrayList<CharSequence> entries = new java.util.ArrayList<CharSequence>();
+            java.util.ArrayList<CharSequence> values = new java.util.ArrayList<CharSequence>();
+            for (int i = 0; i < allValues.length; i++) {
+                String val = allValues[i].toString();
+                if (!val.equals("103000") && !val.equals("203000") && !val.equals("305000")) {
+                    entries.add(allEntries[i]);
+                    values.add(allValues[i]);
+                }
+            }
+            refreshPref.setEntries(entries.toArray(new CharSequence[0]));
+            refreshPref.setEntryValues(values.toArray(new CharSequence[0]));
+        } else {
+            refreshPref.setEntries(R.array.REFRESH_INTERVAL_ENTRIES);
+            refreshPref.setEntryValues(R.array.REFRESH_INTERVAL_ENTRY_VALUES);
+        }
+    }
+
+    private void setLoginNextcloudSummary() {
+        String url = _sharedPreferences.getString("LIVE_TRACKING_URL", "");
+        Preference urlPref = findPreference("LIVE_TRACKING_URL");
+        urlPref.setSummary(url);
     }
 
     private void setLoginMmtSummary() {
@@ -554,58 +590,22 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
 
     // TODO(jay) : call me when PreferenceScreen "live_screen" is closed
     private void setLiveSummary() {
-        Boolean live_jayps = _sharedPreferences.getBoolean("LIVE_TRACKING", false) && !_sharedPreferences.getString("LIVE_TRACKING_LOGIN", "").equals("") && !_sharedPreferences.getString("LIVE_TRACKING_PASSWORD", "").equals("");
+        Boolean live_nextcloud = _sharedPreferences.getBoolean("LIVE_TRACKING", false) && !_sharedPreferences.getString("LIVE_TRACKING_URL", "").equals("") && !_sharedPreferences.getString("LIVE_TRACKING_TOKEN", "").equals("") && !_sharedPreferences.getString("LIVE_TRACKING_DEVICE", "").equals("");
         Boolean live_mmt = _sharedPreferences.getBoolean("LIVE_TRACKING_MMT", false) && !_sharedPreferences.getString("LIVE_TRACKING_MMT_LOGIN", "").equals("") && !_sharedPreferences.getString("LIVE_TRACKING_MMT_PASSWORD", "").equals("");
-        Preference live_jayps_screen = findPreference("live_jayps_screen");
+        Preference live_nextcloud_screen = findPreference("live_nextcloud_screen");
         String live = "Disable";
-        if (live_jayps) {
+        if (live_nextcloud) {
             live = "Enable";
         }
-        live_jayps_screen.setSummary(live);
+        live_nextcloud_screen.setSummary(live);
+        setNextcloudShareLink(live_nextcloud);
+
         Preference live_mmt_screen = findPreference("live_mmt_screen");
         live = "Disable";
         if (live_mmt) {
             live = "Enable";
         }
         live_mmt_screen.setSummary(live);
-    }
-
-    private void setStravaSummary() {
-        ListPreference strava_auto = (ListPreference) findPreference("STRAVA_AUTO");
-        CharSequence listDesc = strava_auto.getEntry();
-        strava_auto.setSummary(listDesc);
-
-        Preference strava_screen = findPreference("strava_screen");
-        String strava = "Disable";
-        if (!_sharedPreferences.getString("strava_token", "").isEmpty()) {
-            if (_sharedPreferences.getString("STRAVA_AUTO", "disable").equals("disable")) {
-                strava = "Manual upload";
-            } else {
-                strava = "Automatic upload";
-            }
-        }
-        strava_screen.setSummary(strava);
-    }
-
-    private void setRunkeeperSummary() {
-        ListPreference runkeeper_auto = (ListPreference) findPreference("RUNKEEPER_AUTO");
-        CharSequence listDesc = runkeeper_auto.getEntry();
-        runkeeper_auto.setSummary(listDesc);
-
-        ListPreference runkeeper_activity_type = (ListPreference) findPreference("RUNKEEPER_ACTIVITY_TYPE");
-        listDesc = runkeeper_activity_type.getEntry();
-        runkeeper_activity_type.setSummary(listDesc);
-
-        Preference runkeeper_screen = findPreference("runkeeper_screen");
-        String runkeeper = "Disable";
-        if (!_sharedPreferences.getString("runkeeper_token", "").isEmpty()) {
-            if (_sharedPreferences.getString("RUNKEEPER_AUTO", "disable").equals("disable")) {
-                runkeeper = "Manual upload";
-            } else {
-                runkeeper = "Automatic upload";
-            }
-        }
-        runkeeper_screen.setSummary(runkeeper);
     }
 
     private void setOruxMapsSummary() {
@@ -616,45 +616,74 @@ public class SettingsActivity extends PreferenceActivity implements SharedPrefer
         orux_screen.setSummary(listDesc);
     }
 
-    private void setCanvasSummary() {
-        ListPreference canvasPref = (ListPreference) findPreference("CANVAS_MODE");
-        CharSequence listDesc = canvasPref.getEntry();
-        canvasPref.setSummary(listDesc);
-        Preference canvas_screen = findPreference("canvas_screen");
-        canvas_screen.setSummary(listDesc);
+    private void setStravaSummary() {
+        String session = _sharedPreferences.getString("STRAVA_SESSION", "");
+        Preference sessionPref = findPreference("STRAVA_SESSION");
+        if (sessionPref != null) {
+            sessionPref.setSummary(session.isEmpty() ? getString(R.string.PREF_STRAVA_SESSION_SUMMARY) : "Session set (length " + session.length() + ")");
+        }
+        ListPreference autoPref = (ListPreference) findPreference("STRAVA_AUTO");
+        if (autoPref != null) {
+            CharSequence desc = autoPref.getEntry();
+            if (desc != null) autoPref.setSummary(desc);
+        }
+        Preference stravaScreen = findPreference("strava_screen");
+        if (stravaScreen != null) {
+            boolean auto = !_sharedPreferences.getString("STRAVA_AUTO", "disable").equals("disable");
+            String summary = "Session " + (session.isEmpty() ? "not set" : "set");
+            if (auto) summary += " - Auto upload enabled";
+            stravaScreen.setSummary(summary);
+        }
     }
     private void setBleTitle(String title, String key) {
         Preference blePref = findPreference(key);
         blePref.setTitle(title);
     }
     private void setHrmSummary() {
-        String summary = _sharedPreferences.getString("hrm_name", "");
-        String summary2 = _sharedPreferences.getString("hrm_name2", "");
-        String summary3 = _sharedPreferences.getString("hrm_name3", "");
-        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) {
-            summary = getResources().getString(R.string.ble_not_supported);
-            summary2 = getResources().getString(R.string.ble_not_supported);
-            summary3 = getResources().getString(R.string.ble_not_supported);
+        for (int i = 1; i<=max_ble_devices; i++) {
+            String summary = _sharedPreferences.getString("hrm_name"+i, "");
+            if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) {
+                summary = getResources().getString(R.string.ble_not_supported);
+            }
+            if (summary.equals("")) {
+                summary = getString(R.string.pref_choose_sensor);
+            }
+            Preference hrmPref = findPreference("PREF_BLE"+i);
+            hrmPref.setSummary(summary);
         }
-        if (summary.equals("")) {
-            summary = "Click to choose a sensor";
-        }
-        Preference hrmPref = findPreference("PREF_BLE1");
-        hrmPref.setSummary(summary);
-
-        if (summary2.equals("")) {
-            summary2 = "Click to choose a sensor";
-        }
-        Preference hrmPref2 = findPreference("PREF_BLE2");
-        hrmPref2.setSummary(summary2);
-
-        if (summary3.equals("")) {
-            summary3 = "Click to choose a sensor";
-        }
-        Preference hrmPref3 = findPreference("PREF_BLE3");
-        hrmPref3.setSummary(summary3);
 
         Preference hrmMaxPref = findPreference("PREF_BLE_HRM_HRMAX");
         hrmMaxPref.setSummary(_sharedPreferences.getString("PREF_BLE_HRM_HRMAX", getString(R.string.PREF_BLE_HRM_HRMAX_SUMMARY)));
+    }
+    
+    private void setNextcloudShareLink(Boolean live) {
+        Preference ncTracking_pref = findPreference("LIVE_TRACKING_SHARE");
+        if (live) {
+            final StringBuilder ncURL = new StringBuilder();
+
+            ncURL.append(_sharedPreferences.getString("LIVE_TRACKING_URL", ""));
+            ncURL.append("/index.php/apps/phonetrack/publicWebLog/");
+            ncURL.append(_sharedPreferences.getString("LIVE_TRACKING_TOKEN", ""));
+            ncURL.append("/");
+            ncURL.append(_sharedPreferences.getString("LIVE_TRACKING_DEVICE", ""));
+            ncURL.append("?lineToggle=0&refresh=15&arrow=0&gradient=0&autozoom=1&tooltip=0&linewidth=4&pointradius=8&nbpoints=1000");
+
+            ncTracking_pref.setSummary(ncURL.toString());
+            ncTracking_pref.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                @Override
+                public boolean onPreferenceClick(Preference preference) {
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType("text/plain");
+                    share.addFlags(Intent.FLAG_ACTIVITY_CLEAR_WHEN_TASK_RESET);
+                    share.putExtra(Intent.EXTRA_SUBJECT, "My LiveTracking URL");
+                    share.putExtra(Intent.EXTRA_TEXT, ncURL.toString());
+                    startActivity(Intent.createChooser(share, "Share NC Tracking Link"));
+                    return true;
+                }
+            });
+        } else {
+            ncTracking_pref.setSummary("Disabled");
+            ncTracking_pref.setOnPreferenceClickListener(null);
+        }
     }
 }

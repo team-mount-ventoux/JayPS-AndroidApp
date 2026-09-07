@@ -17,11 +17,21 @@ import android.content.IntentFilter;
 import android.os.Build;
 import android.util.Log;
 
+import android.content.SharedPreferences;
+import android.preference.PreferenceManager;
+import com.njackson.Constants;
 import com.njackson.application.IInjectionContainer;
 import com.njackson.events.BleServiceCommand.BleSensorData;
+import com.njackson.events.BleServiceCommand.GoProControlRequest;
+import com.njackson.events.BleServiceCommand.GoProState;
+import com.njackson.events.BleServiceCommand.LightControlRequest;
+import com.njackson.events.BleServiceCommand.LightState;
+import com.njackson.events.GPSServiceCommand.GPSStatus;
+import com.njackson.events.base.BaseStatus;
 import com.njackson.utils.time.ITimer;
 import com.njackson.utils.time.ITimerHandler;
 import com.squareup.otto.Bus;
+import com.squareup.otto.Subscribe;
 
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -30,6 +40,9 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
+import org.json.JSONObject;
+import org.json.JSONException;
 
 import javax.inject.Inject;
 
@@ -50,26 +63,45 @@ public class Ble implements IBle, ITimerHandler {
     public final static UUID UUID_RSC_MEASUREMENT = UUID.fromString(BLESampleGattAttributes.RSC_MEASUREMENT);
     public final static UUID UUID_BATTERY_LEVEL = UUID.fromString(BLESampleGattAttributes.BATTERY_LEVEL);
     public final static UUID UUID_TEMPERATURE_MEASUREMENT = UUID.fromString(BLESampleGattAttributes.TEMPERATURE_MEASUREMENT);
+    public final static UUID UUID_CYCLING_POWER_MEASUREMENT = UUID.fromString(BLESampleGattAttributes.CYCLING_POWER_MEASUREMENT);
+    public final static UUID UUID_LIGHT_MODE = UUID.fromString(BLESampleGattAttributes.LIGHT_MODE);
+    public final static UUID UUID_LIGHT_MODE_SERVICE = UUID.fromString(BLESampleGattAttributes.LIGHT_MODE_SERVICE);
+    public final static UUID UUID_GOPRO_SERVICE = UUID.fromString(BLESampleGattAttributes.GOPRO_SERVICE);
+    public final static UUID UUID_GOPRO_COMMAND = UUID.fromString(BLESampleGattAttributes.GOPRO_COMMAND);
+    public final static UUID UUID_GOPRO_QUERY = UUID.fromString("b5f90076-aa8d-11e3-9046-0002a5d5c51b");
+    public final static UUID UUID_GOPRO_RESPONSE = UUID.fromString("b5f90073-aa8d-11e3-9046-0002a5d5c51b");
+    public final static UUID UUID_MODEL_NUMBER = UUID.fromString("00002a24-0000-1000-8000-00805f9b34fb");
+    public final static UUID UUID_DEVICE_INFO_SERVICE = UUID.fromString("0000180a-0000-1000-8000-00805f9b34fb");
 
     private final static int TIMEOUT_CONNECTGATT = 5 * 60 * 1000; // in ms
+
+    private int _cpsCrankRevolutions = 0;
+    private long _cpsLastCrankEventTime = 0;
 
     private boolean debug = true;
     private boolean _bleStarted = false;
     @Inject ITimer _timer;
 
-    private Queue<BluetoothDevice> connectionQueue = new LinkedList<BluetoothDevice>();
+    private Queue<BluetoothDevice> connectionQueue = new LinkedList<>();
     private Thread connectionThread;
-    private Queue<BluetoothGatt> serviceDiscoveryQueue = new LinkedList<BluetoothGatt>();
+    private Queue<BluetoothGatt> serviceDiscoveryQueue = new LinkedList<>();
     private Thread serviceDiscoveryThread;
     private ConcurrentHashMap<String, BluetoothGatt> mGatts = new ConcurrentHashMap<>();
     private ConcurrentHashMap<String, BluetoothGatt> mGattsConnectionPending = new ConcurrentHashMap<>();
-    private Queue<BluetoothGattDescriptor> descriptorWriteQueue = new LinkedList<BluetoothGattDescriptor>();
-    private Queue<BluetoothGattCharacteristic> readCharacteristicQueue = new LinkedList<BluetoothGattCharacteristic>();
+    private static class PendingCharacteristicWrite { BluetoothGatt gatt; BluetoothGattCharacteristic characteristic; PendingCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c) { gatt=g; characteristic=c; } }
+    private static class PendingDescriptorWrite { BluetoothGatt gatt; BluetoothGattDescriptor descriptor; PendingDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d) { gatt=g; descriptor=d; } }
+    private Queue<PendingDescriptorWrite> descriptorWriteQueue = new LinkedList<>();
+    private Queue<PendingCharacteristicWrite> characteristicWriteQueue = new LinkedList<>();
+    private Queue<PendingCharacteristicWrite> readCharacteristicQueue = new LinkedList<>();
     private boolean allwrites = false;
     private int _nbReconnect = 0;
-    private String _ble_address1 = "";
-    private String _ble_address2 = "";
-    private String _ble_address3 = "";
+    private ConcurrentHashMap<BluetoothGatt, Integer> light_mode  = new ConcurrentHashMap<>();
+    private ConcurrentHashMap<String, String> deviceModels = new ConcurrentHashMap<>();
+    private ConcurrentHashMap<String, Integer> deviceBattery = new ConcurrentHashMap<>();
+    private ConcurrentHashMap<String, Boolean> goproRecording = new ConcurrentHashMap<>();
+    private ConcurrentHashMap<String, String> goproMode = new ConcurrentHashMap<>();
+    private ConcurrentHashMap<String, Boolean> goproPending = new ConcurrentHashMap<>();
+    private Set<String> _ble_addresses;
 
     public Ble(Context context) {
         _context = context;
@@ -107,25 +139,14 @@ public class Ble implements IBle, ITimerHandler {
         }
     };
     @Override
-    public void start(String ble_address1, String ble_address2, String ble_address3, Bus bus, IInjectionContainer container) {
+    public void start(Set<String> ble_addresses, Bus bus, IInjectionContainer container) {
         Log.d(TAG, "start");
 
         container.inject(this);
         _bus = bus;
+        try { _bus.register(this); } catch (Exception e) {}
         _bleStarted = true;
-
-        // for later reconnections
-        _ble_address1 = ble_address1;
-        _ble_address2 = ble_address2;
-        _ble_address3 = ble_address3;
-
-//        String BLE_JAY_HRM1 = "1C:BA:8C:1F:58:1D";
-//        String BLE_JAY_HRM2 = "E0:C7:9D:69:1E:57";
-//        String BLE_JAY_CSC  = "EB:18:F4:AA:92:4E";
-//        _ble_address1 = BLE_JAY_HRM1;_ble_address2 = BLE_JAY_HRM2;
-
-        Log.d(TAG, "_ble_address1=" + _ble_address1 + " _ble_address2 = " + _ble_address2 + " _ble_address3 = " + _ble_address3);
-
+        _ble_addresses = ble_addresses;
         initialize();
 
         // Register for broadcasts on BluetoothAdapter state change
@@ -136,6 +157,7 @@ public class Ble implements IBle, ITimerHandler {
     public void stop() {
         Log.d(TAG, "stop");
         _bleStarted = false;
+        try { _bus.unregister(this); } catch (Exception e) {}
         disconnectAllDevices();
 
         // Unregister broadcast listeners
@@ -167,48 +189,25 @@ public class Ble implements IBle, ITimerHandler {
             // new attempt to connect will be done when receiving BluetoothAdapter.ACTION_STATE_CHANGED
             return;
         } else {
-            Log.d(TAG, "initConnections " + _ble_address1 + " " + _ble_address2 + " " + _ble_address3);
-
             if (mBluetoothAdapter == null) {
                 Log.w(TAG, "BluetoothAdapter not initialized");
                 return;
             }
-            if (_ble_address1.equals(_ble_address2)) {
-                // do not connect twice to the same device
-                _ble_address2 = "";
-            }
-            if (_ble_address3.equals(_ble_address2) || _ble_address3.equals(_ble_address1)) {
-                // do not connect twice to the same device
-                _ble_address3 = "";
-            }
-            BluetoothDevice device1 = null;
-            BluetoothDevice device2 = null;
-            BluetoothDevice device3 = null;
-            if (!_ble_address1.equals("")) {
-                device1 = mBluetoothAdapter.getRemoteDevice(_ble_address1);
-                if (device1 == null) {
-                    Log.w(TAG, "Device1 not found. Unable to connect.");
-                    return;
+
+            for (String _ble_address: _ble_addresses) {
+                Log.d(TAG, "initConnection " + _ble_address);
+                BluetoothDevice device = null;
+                if (!_ble_address.equals("")) {
+                    device = mBluetoothAdapter.getRemoteDevice(_ble_address);
+                    if (device == null) {
+                        Log.w(TAG, "Device not found. Unable to connect.");
+                        return;
+                    }
+                    connectionQueue.add(device);
                 }
-                connectionQueue.add(device1);
             }
-            if (!_ble_address2.equals("")) {
-                device2 = mBluetoothAdapter.getRemoteDevice(_ble_address2);
-                if (device2 == null) {
-                    Log.w(TAG, "Device2 not found. Unable to connect.");
-                    return;
-                }
-                connectionQueue.add(device2);
-            }
-            if (!_ble_address3.equals("")) {
-                device3 = mBluetoothAdapter.getRemoteDevice(_ble_address3);
-                if (device3 == null) {
-                    Log.w(TAG, "Device3 not found. Unable to connect.");
-                    return;
-                }
-                connectionQueue.add(device3);
-            }
-            if (device1 != null || device2 != null || device3 != null) {
+
+            if (connectionQueue.size() > 0) {
                 if (connectionThread == null) {
                     connectionThread = new Thread(new Runnable() {
                         @Override
@@ -269,12 +268,10 @@ public class Ble implements IBle, ITimerHandler {
 
                         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                             if (debug) Log.i(TAG, display(gatt) + " Disconnected from GATT server.");
-                            // TODO(jay) post something?
-                            //broadcastUpdate(ACTION_GATT_DISCONNECTED);
-
+                            try { postLightState(gatt); postGoProState(gatt); } catch (Exception e) {}
                             gatt.close();
                             mGatts.remove(gatt.getDevice().getAddress());
-                            //Log.d(TAG, "after remove, mGatts.size:" + mGatts.size());
+                            try { postLightState(gatt); postGoProState(gatt); } catch (Exception e) {}
                             if (_bleStarted) {
                                 reconnectLater(gatt);
                             }
@@ -298,7 +295,7 @@ public class Ble implements IBle, ITimerHandler {
                     public void onCharacteristicRead(BluetoothGatt gatt,
                                                      BluetoothGattCharacteristic characteristic,
                                                      int status) {
-                        readCharacteristicQueue.remove();
+                        readCharacteristicQueue.poll();
 
                         if (status == BluetoothGatt.GATT_SUCCESS) {
                             String msg = decodeCharacteristic(gatt, characteristic);
@@ -306,8 +303,9 @@ public class Ble implements IBle, ITimerHandler {
                         } else {
                             Log.d(TAG, display(gatt, characteristic) + " onCharacteristicRead error: " + status);
                         }
-                        if (readCharacteristicQueue.size() > 0) {
-                            gatt.readCharacteristic(readCharacteristicQueue.element());
+                        if (!readCharacteristicQueue.isEmpty()) {
+                            PendingCharacteristicWrite n = readCharacteristicQueue.peek();
+                            n.gatt.readCharacteristic(n.characteristic);
                         }
                     }
 
@@ -335,16 +333,45 @@ public class Ble implements IBle, ITimerHandler {
                         } else {
                             Log.d(TAG, display(gatt) + " Callback: Error writing GATT Descriptor: " + status);
                         }
-                        descriptorWriteQueue.remove();  //pop the item that we just finishing writing
-                        //if there is more to write, do it!
-                        if (descriptorWriteQueue.size() > 0) {
+                        descriptorWriteQueue.poll();
+                        if (!descriptorWriteQueue.isEmpty()) {
                             Log.d(TAG, display(gatt) + " write next descriptor");
-                            gatt.writeDescriptor(descriptorWriteQueue.element());
-                        } else if (readCharacteristicQueue.size() > 0) {
-                            Log.d(TAG, display(gatt) + " no more descriptor, next characteristic");
-                            gatt.readCharacteristic(readCharacteristicQueue.element());
+                            PendingDescriptorWrite n = descriptorWriteQueue.peek();
+                            n.gatt.writeDescriptor(n.descriptor);
+                        } else if (!characteristicWriteQueue.isEmpty()) {
+                            Log.d(TAG, display(gatt) + " write next characteristic");
+                            PendingCharacteristicWrite n = characteristicWriteQueue.peek();
+                            n.gatt.writeCharacteristic(n.characteristic);
+                        } else if (!readCharacteristicQueue.isEmpty()) {
+                            Log.d(TAG, display(gatt) + " no more descriptor, next read");
+                            PendingCharacteristicWrite n = readCharacteristicQueue.peek();
+                            n.gatt.readCharacteristic(n.characteristic);
                         }
                     }
+
+                    @Override
+                    public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
+                        if (status == BluetoothGatt.GATT_SUCCESS) {
+                            Log.d(TAG, display(gatt) + " Callback: Wrote GATT Characteristic successfully.");
+                        } else {
+                            Log.d(TAG, display(gatt) + " Callback: Error writing GATT Characteristic: " + status);
+                        }
+                        characteristicWriteQueue.poll();
+                        if (!descriptorWriteQueue.isEmpty()) {
+                            Log.d(TAG, display(gatt) + " write next descriptor");
+                            PendingDescriptorWrite n = descriptorWriteQueue.peek();
+                            n.gatt.writeDescriptor(n.descriptor);
+                        } else if (!characteristicWriteQueue.isEmpty()) {
+                            Log.d(TAG, display(gatt) + " write next characteristic");
+                            PendingCharacteristicWrite n = characteristicWriteQueue.peek();
+                            n.gatt.writeCharacteristic(n.characteristic);
+                        } else if (!readCharacteristicQueue.isEmpty()) {
+                            Log.d(TAG, display(gatt) + " no more descriptor, next read");
+                            PendingCharacteristicWrite n = readCharacteristicQueue.peek();
+                            n.gatt.readCharacteristic(n.characteristic);
+                        }
+                    }
+
                 });
 
                 mGatts.put(gatt.getDevice().getAddress(), gatt);
@@ -364,6 +391,245 @@ public class Ble implements IBle, ITimerHandler {
         }
     }
 
+    public void setLightMode(BluetoothGatt gatt, Boolean light_status) {
+        int newMode = 0;
+        String newModeString = "Off";
+        String device = "";
+        Boolean found = true;
+        try {
+            device = gatt.getDevice().getName().toString();
+        } catch (Exception e) {
+            found = false;
+        }
+
+        if (found) {
+            if (light_status) {
+                switch (device) {
+                    case "Flare RT":
+                    case "ION 200 RT":
+                    case "ION PRO RT":
+                        newModeString = "Day Flash";
+                        break;
+                    default:
+                        // generic fallback for unknown Bontrager/Trek and other lights (e.g., Ion 100, Flare City)
+                        // try Day Flash first, else High
+                        newModeString = "Day Flash";
+                        break;
+                }
+            }
+
+            try {
+                JSONObject LIGHT_MODES_JSON = new JSONObject(BLESampleGattAttributes.LIGHT_MODES_JSON);
+                JSONObject json = null;
+                if (LIGHT_MODES_JSON.has(device)) json = (JSONObject) LIGHT_MODES_JSON.get(device);
+                else if (LIGHT_MODES_JSON.has("Generic")) json = (JSONObject) LIGHT_MODES_JSON.get("Generic");
+                if (json == null) return;
+                String val = json.optString(newModeString);
+                if (val == null || val.isEmpty()) val = json.optString("High", "1");
+                try {
+                    newMode = Integer.parseInt(val);
+                } catch (Exception e) {
+                    Log.i(TAG, "Unable to load light mode for "+device+" : "+e);
+                    return;
+                }
+            } catch (JSONException e) {
+                Log.w(TAG, "Unable to load light JSON: "+e);
+            }
+
+            final BluetoothGattCharacteristic gattChar = getCharacter(gatt, UUID_LIGHT_MODE_SERVICE, UUID_LIGHT_MODE, "LIGHT MODE");
+            if (gattChar != null) {
+                Integer current_mode = light_mode.get(gatt);
+                if (current_mode==null) {
+                    light_mode.put(gatt, 0);
+                    current_mode = 0;
+                }
+                if ((newMode==0)||current_mode.equals(0)) {
+                    Log.i(TAG, String.format("Setting light mode %d",newMode));
+                    gattChar.setValue(newMode, BluetoothGattCharacteristic.FORMAT_UINT8, 0);
+                    characteristicWriteQueue.add(new PendingCharacteristicWrite(gatt, gattChar));
+                    light_mode.put(gatt, newMode);
+                    postLightState(gatt);
+                } else if (newMode != 0) {
+                    light_mode.put(gatt, newMode);
+                    postLightState(gatt);
+                }
+            }
+        }
+    }
+
+    public void setLightMode(String address, String modeName) {
+        BluetoothGatt gatt = mGatts.get(address);
+        if (gatt == null) gatt = mGattsConnectionPending.get(address);
+        if (gatt != null) setLightMode(gatt, modeName);
+    }
+
+    public void setLightMode(BluetoothGatt gatt, String modeName) {
+        String device = "";
+        try { device = gatt.getDevice().getName().toString(); } catch (Exception e) { return; }
+        try {
+            JSONObject LIGHT_MODES_JSON = new JSONObject(BLESampleGattAttributes.LIGHT_MODES_JSON);
+            JSONObject json = null;
+            if (LIGHT_MODES_JSON.has(device)) json = (JSONObject) LIGHT_MODES_JSON.get(device);
+            else if (LIGHT_MODES_JSON.has("Generic")) json = (JSONObject) LIGHT_MODES_JSON.get("Generic");
+            if (json == null) return;
+            String val = json.optString(modeName);
+            if (val == null || val.isEmpty()) return;
+            int newMode = Integer.parseInt(val);
+            BluetoothGattCharacteristic gattChar = getCharacter(gatt, UUID_LIGHT_MODE_SERVICE, UUID_LIGHT_MODE, "LIGHT MODE");
+            if (gattChar != null) {
+                Log.i(TAG, String.format("User setting light %s mode %s -> %d", device, modeName, newMode));
+                gattChar.setValue(newMode, BluetoothGattCharacteristic.FORMAT_UINT8, 0);
+                // immediate write if possible
+                if (descriptorWriteQueue.isEmpty() && readCharacteristicQueue.isEmpty()) {
+                    if (characteristicWriteQueue.isEmpty()) {
+                        gatt.writeCharacteristic(gattChar);
+                    } else {
+                        characteristicWriteQueue.add(new PendingCharacteristicWrite(gatt, gattChar));
+                    }
+                } else {
+                    characteristicWriteQueue.add(new PendingCharacteristicWrite(gatt, gattChar));
+                }
+                light_mode.put(gatt, newMode);
+                postLightState(gatt);
+            }
+        } catch (Exception e) { Log.w(TAG, "setLightMode string failed "+e); }
+    }
+
+    private void postLightState(BluetoothGatt gatt) {
+        if (_bus == null || gatt == null) return;
+        // only lights have 71261000 service - GoPro/HRM must not appear as light card
+        if (gatt.getService(UUID_LIGHT_MODE_SERVICE) == null) return;
+        String addr = gatt.getDevice().getAddress();
+        String name = "";
+        try { name = gatt.getDevice().getName(); } catch (Exception e) {}
+        if (name == null) name = addr;
+        String model = deviceModels.get(addr);
+        if (model == null) model = name;
+        String type = "unknown";
+        String low = model.toLowerCase();
+        if (low.contains("flare")) type = "rear";
+        else if (low.contains("ion") || low.contains("circuit")) type = "front";
+        int cur = light_mode.get(gatt) != null ? light_mode.get(gatt) : -1;
+        String curName = "";
+        int batt = deviceBattery.get(addr) != null ? deviceBattery.get(addr) : -1;
+        try {
+            JSONObject LIGHT_MODES_JSON = new JSONObject(BLESampleGattAttributes.LIGHT_MODES_JSON);
+            JSONObject json = null;
+            if (LIGHT_MODES_JSON.has(name)) json = (JSONObject) LIGHT_MODES_JSON.get(name);
+            else if (LIGHT_MODES_JSON.has(model)) json = (JSONObject) LIGHT_MODES_JSON.get(model);
+            else if (LIGHT_MODES_JSON.has("Generic")) json = (JSONObject) LIGHT_MODES_JSON.get("Generic");
+            Map<String,Integer> map = new java.util.HashMap<>();
+            if (json != null) {
+                java.util.Iterator<String> it = json.keys();
+                while (it.hasNext()) { String k = it.next(); map.put(k, json.getInt(k)); if (json.getInt(k)==cur) curName=k; }
+            }
+            if (curName.isEmpty() && cur==0) curName="Off";
+            _bus.post(new LightState(addr, name, model, type, cur, curName, map, mGatts.containsKey(addr), batt));
+        } catch (Exception e) { Log.w(TAG, "postLightState failed "+e); }
+    }
+
+    private void postGoProState(BluetoothGatt gatt) {
+        if (_bus == null || gatt == null) return;
+        if (gatt.getService(UUID_GOPRO_SERVICE) == null) return;
+        String addr = gatt.getDevice().getAddress();
+        String name = "";
+        try { name = gatt.getDevice().getName(); } catch (Exception e) {}
+        if (name == null) name = addr;
+        String model = deviceModels.get(addr);
+        if (model == null) model = name;
+        int batt = deviceBattery.get(addr) != null ? deviceBattery.get(addr) : -1;
+        boolean rec = goproRecording.get(addr) != null ? goproRecording.get(addr) : false;
+        String mode = goproMode.get(addr);
+        if (mode == null) mode = "Video";
+        boolean connected = mGatts.containsKey(addr);
+        try { _bus.post(new GoProState(addr, name, model, mode, rec, batt, connected)); } catch (Exception e) { Log.w(TAG, "postGoProState failed "+e); }
+    }
+
+    @Subscribe
+    public void onLightControl(LightControlRequest req) { setLightMode(req.getAddress(), req.getModeName()); }
+
+    @Subscribe
+    public void onGoProControl(GoProControlRequest req) {
+        BluetoothGatt gatt = mGatts.get(req.getAddress());
+        if (gatt == null) gatt = mGattsConnectionPending.get(req.getAddress());
+        if (gatt != null) {
+            if (gatt.getService(UUID_GOPRO_SERVICE) != null) {
+                setGoProRecording(gatt, req.isStart());
+                goproPending.remove(req.getAddress());
+            } else {
+                goproPending.put(req.getAddress(), req.isStart());
+            }
+            goproRecording.put(req.getAddress(), req.isStart());
+            postGoProState(gatt);
+            triggerNextWrite();
+            return;
+        }
+        goproRecording.put(req.getAddress(), req.isStart());
+        goproPending.put(req.getAddress(), req.isStart());
+        try {
+            String cachedName = "";
+            String cachedModel = deviceModels.get(req.getAddress());
+            if (cachedModel == null) cachedModel = "";
+            int cachedBatt = deviceBattery.get(req.getAddress()) != null ? deviceBattery.get(req.getAddress()) : -1;
+            String cachedMode = goproMode.get(req.getAddress());
+            if (cachedMode == null) cachedMode = "Video";
+            try { _bus.post(new GoProState(req.getAddress(), cachedName, cachedModel, cachedMode, req.isStart(), cachedBatt, false)); } catch (Exception e) {}
+        } catch (Exception e) {}
+        if (mBluetoothAdapter != null && _bleStarted) {
+            try {
+                BluetoothDevice dev = mBluetoothAdapter.getRemoteDevice(req.getAddress());
+                if (!mGattsConnectionPending.containsKey(req.getAddress())) {
+                    connectionQueue.add(dev);
+                    ensureConnectionThread();
+                }
+            } catch (Exception e) { Log.w(TAG, "GoPro wake queue failed "+e); }
+        }
+    }
+
+    private void ensureConnectionThread() {
+        if (connectionThread == null) {
+            connectionThread = new Thread(new Runnable() {
+                @Override public void run() { connectionLoop(); }
+            });
+            connectionThread.start();
+        }
+    }
+
+    @Subscribe
+    public void onGPSStatus(GPSStatus e) {
+        boolean start;
+        if (e.getStatus() == BaseStatus.Status.STARTED) start = true;
+        else if (e.getStatus() == BaseStatus.Status.STOPPED) start = false;
+        else return;
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(_context);
+        boolean allowLights = prefs.getBoolean(Constants.PREF_AUTOSTART_LIGHTS, true);
+        boolean allowGoPro = prefs.getBoolean(Constants.PREF_AUTOSTART_GOPRO, true);
+        for (BluetoothGatt gatt : mGatts.values()) {
+            if (gatt.getService(UUID_GOPRO_SERVICE) != null && allowGoPro) {
+                setGoProRecording(gatt, start);
+                goproRecording.put(gatt.getDevice().getAddress(), start);
+                postGoProState(gatt);
+            }
+            if (gatt.getService(UUID_LIGHT_MODE_SERVICE) != null && allowLights) {
+                setLightMode(gatt, start);
+            }
+        }
+        triggerNextWrite();
+    }
+
+    private void triggerNextWrite() {
+        if (!descriptorWriteQueue.isEmpty()) {
+            PendingDescriptorWrite d = descriptorWriteQueue.peek();
+            try { d.gatt.writeDescriptor(d.descriptor); } catch (Exception ex) {}
+        } else if (!characteristicWriteQueue.isEmpty()) {
+            PendingCharacteristicWrite w = characteristicWriteQueue.peek();
+            try { w.gatt.writeCharacteristic(w.characteristic); } catch (Exception ex) {}
+        } else if (!readCharacteristicQueue.isEmpty()) {
+            PendingCharacteristicWrite r = readCharacteristicQueue.peek();
+            try { r.gatt.readCharacteristic(r.characteristic); } catch (Exception ex) {}
+        }
+    }
+
     public void disconnectAllDevices() {
         if (mBluetoothAdapter == null) {
             Log.w(TAG, "disconnectAllDevices BluetoothAdapter not initialized");
@@ -375,6 +641,7 @@ public class Ble implements IBle, ITimerHandler {
             BluetoothGatt gatt = iterator.next().getValue();
             Log.d(TAG, "disconnect" + display(gatt));
             if (gatt != null) {
+                start_stop_handler(gatt, false);
                 gatt.disconnect();
                 gatt.close();
                 //gatt = null;
@@ -414,6 +681,7 @@ public class Ble implements IBle, ITimerHandler {
             } else {
                 Log.w(TAG, display(gatt) + " reconnectLater connectionQueue.add");
                 connectionQueue.add(gatt.getDevice());
+                ensureConnectionThread();
             }
         }
     }
@@ -460,9 +728,9 @@ public class Ble implements IBle, ITimerHandler {
             int flags = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0);
             Log.d(TAG, String.format("flags: %d|%s", flags, Integer.toBinaryString(flags)));
             int sensorContactStatus = (flags & 0x06) >> 1;
-            // 0,1	Sensor Contact feature is not supported in the current connection
-            // 2 	Sensor Contact feature is supported, but contact is not detected
-            // 3 	Sensor Contact feature is supported and contact is detected
+            // 0,1    Sensor Contact feature is not supported in the current connection
+            // 2     Sensor Contact feature is supported, but contact is not detected
+            // 3     Sensor Contact feature is supported and contact is detected
             Log.d(TAG, "sensorContactStatus=" + sensorContactStatus);
             /*byte[] values = characteristic.getValue();
             String tmp = "";
@@ -551,6 +819,9 @@ public class Ble implements IBle, ITimerHandler {
             }
         } else if (UUID_BATTERY_LEVEL.equals(characteristic.getUuid())) {
             final int battery = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0);
+            deviceBattery.put(gatt.getDevice().getAddress(), battery);
+            postLightState(gatt);
+            try { if (gatt.getService(UUID_GOPRO_SERVICE) != null) postGoProState(gatt); } catch (Exception e) {}
             res = String.format("Received battery: %d", battery);
         } else if (UUID_TEMPERATURE_MEASUREMENT.equals(characteristic.getUuid())) {
             int flags = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0);
@@ -561,8 +832,8 @@ public class Ble implements IBle, ITimerHandler {
                 tmp += String.format("|%d(%02X)", values[i], values[i]);
             }
             Log.d(TAG, "characteristic Temperature=" + tmp);*/
-            int offset = 0;
-            String units = "";
+            int offset;
+            String units;
             if ((flags & 0x00) == 0) {
                 units = "Celsius";
                 offset = 1;
@@ -588,6 +859,89 @@ public class Ble implements IBle, ITimerHandler {
             sensorData.setRunningCadence((int) cadence);
             _bus.post(sensorData);
 
+        } else if (UUID_CYCLING_POWER_MEASUREMENT.equals(characteristic.getUuid())) {
+            int flags = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT16, 0);
+            int offset = 2;
+            // Instantaneous Power is mandatory and sits immediately after the Flags field
+            final int instantaneousPower = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_SINT16, offset);
+            offset += 2;
+            // bit 0: Pedal Power Balance Present (uint8)
+            if ((flags & 0x01) != 0) offset += 1;
+            // bit 1: Pedal Power Balance Reference (no field)
+            // bit 2: Accumulated Torque Present (uint16)
+            if ((flags & 0x04) != 0) offset += 2;
+            // bit 3: Accumulated Torque Source (no field)
+            // bit 4: Wheel Revolution Data Present (uint32 + uint16)
+            boolean wheelPresent = (flags & 0x10) != 0;
+            if (wheelPresent) offset += 6;
+            // bit 5: Crank Revolution Data Present (uint16 + uint16)
+            boolean crankPresent = (flags & 0x20) != 0;
+            int cumulativeCrankRevolutions = 0;
+            int lastCrankEventTime = 0;
+            if (crankPresent) {
+                cumulativeCrankRevolutions = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT16, offset);
+                lastCrankEventTime = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT16, offset + 2);
+                offset += 4;
+            }
+            // bit 6: Extreme Force Magnitudes Present (sint16 + sint16)
+            if ((flags & 0x40) != 0) offset += 4;
+            // bit 7: Extreme Torque Magnitudes Present (sint16 + sint16)
+            if ((flags & 0x80) != 0) offset += 4;
+            // bit 8: Extreme Angles Present (uint12 + uint12, 3 bytes)
+            if ((flags & 0x100) != 0) offset += 3;
+            // bit 9: Top Dead Spot Angle Present (uint8)
+            if ((flags & 0x200) != 0) offset += 1;
+            // bit 10: Bottom Dead Spot Angle Present (uint8)
+            if ((flags & 0x400) != 0) offset += 1;
+            // bit 11: Accumulated Energy Present (uint16)
+            if ((flags & 0x800) != 0) offset += 2;
+            // bit 12: Offset Compensation Indicator (no field); bits 13-15 reserved
+
+            BleSensorData powerData = new BleSensorData(gatt.getDevice().getAddress());
+            powerData.setPower(instantaneousPower);
+            _bus.post(powerData);
+
+            if (crankPresent) {
+                if (_cpsLastCrankEventTime != 0 && cumulativeCrankRevolutions >= _cpsCrankRevolutions) {
+                    int dRev = cumulativeCrankRevolutions - _cpsCrankRevolutions;
+                    int dTime = lastCrankEventTime - (int) _cpsLastCrankEventTime; // in 1/1024 s
+                    if (dTime > 0) {
+                        int rpm = (int) Math.round(dRev * 60.0 * 1024.0 / dTime);
+                        BleSensorData cadenceData = new BleSensorData(gatt.getDevice().getAddress());
+                        cadenceData.setCyclingCadence(rpm);
+                        _bus.post(cadenceData);
+                    }
+                }
+                _cpsCrankRevolutions = cumulativeCrankRevolutions;
+                _cpsLastCrankEventTime = lastCrankEventTime;
+            }
+            res = String.format("Received power: %d", instantaneousPower);
+
+        } else if (UUID_MODEL_NUMBER.equals(characteristic.getUuid())) {
+            String model = characteristic.getStringValue(0);
+            if (model != null) {
+                model = model.trim();
+                deviceModels.put(gatt.getDevice().getAddress(), model);
+                Log.d(TAG, "Model Number: " + model + " for " + gatt.getDevice().getAddress());
+                String low = model.toLowerCase();
+                String type = "unknown";
+                if (low.contains("flare")) type = "rear";
+                else if (low.contains("ion") || low.contains("circuit")) type = "front";
+                Log.d(TAG, "Light type inferred as " + type + " from model " + model);
+                postLightState(gatt);
+                try { if (gatt.getService(UUID_GOPRO_SERVICE) != null) postGoProState(gatt); } catch (Exception e) {}
+            }
+        } else if (UUID_GOPRO_COMMAND.equals(characteristic.getUuid()) || UUID_GOPRO_RESPONSE.equals(characteristic.getUuid()) || UUID_GOPRO_QUERY.equals(characteristic.getUuid())) {
+            byte[] data = characteristic.getValue();
+            Log.d(TAG, "GoPro response: " + (data != null ? java.util.Arrays.toString(data) : "null"));
+            postGoProState(gatt);
+        } else if (UUID_LIGHT_MODE.equals(characteristic.getUuid())) {
+            int lm = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0);
+            Log.d(TAG, String.format("recieved mode %d",lm));
+            light_mode.put(gatt, lm);
+            postLightState(gatt);
+            BleSensorData sensorData = new BleSensorData(gatt.getDevice().getAddress());
+            _bus.post(sensorData);
         } else {
             // For all other profiles, writes the data formatted in HEX.
             final byte[] data = characteristic.getValue();
@@ -632,18 +986,39 @@ public class Ble implements IBle, ITimerHandler {
                         || UUID_RSC_MEASUREMENT.equals(gattCharacteristic.getUuid())
                         || UUID_BATTERY_LEVEL.equals(gattCharacteristic.getUuid())
                         || UUID_TEMPERATURE_MEASUREMENT.equals(gattCharacteristic.getUuid())
+                        || UUID_CYCLING_POWER_MEASUREMENT.equals(gattCharacteristic.getUuid())
+                        || UUID_LIGHT_MODE.equals(gattCharacteristic.getUuid())
+                        || UUID_GOPRO_COMMAND.equals(gattCharacteristic.getUuid())
+                        || UUID_GOPRO_RESPONSE.equals(gattCharacteristic.getUuid())
+                        || UUID_GOPRO_QUERY.equals(gattCharacteristic.getUuid())
 
                 ) {
                     if ((charaProp & BluetoothGattCharacteristic.PROPERTY_NOTIFY) > 0) {
                         setCharacteristicNotification(gatt, gattCharacteristic, true);
                     }
                 }
+                if (UUID_MODEL_NUMBER.equals(gattCharacteristic.getUuid()) && (charaProp & BluetoothGattCharacteristic.PROPERTY_READ) > 0) {
+                    readCharacteristicQueue.add(new PendingCharacteristicWrite(gatt, gattCharacteristic));
+                }
             }
         }
-        Log.d(TAG, "descriptorWriteQueue.size=" + descriptorWriteQueue.size());
-        if (descriptorWriteQueue.size() > 0) {
-            gatt.writeDescriptor(descriptorWriteQueue.element());
+        if (!readCharacteristicQueue.isEmpty() && descriptorWriteQueue.isEmpty() && characteristicWriteQueue.isEmpty()) {
+            try { PendingCharacteristicWrite r = readCharacteristicQueue.peek(); r.gatt.readCharacteristic(r.characteristic); } catch (Exception e) { Log.w(TAG, "read model failed "+e); }
         }
+        try { postLightState(gatt); } catch (Exception e) {}
+        try { if (gatt.getService(UUID_GOPRO_SERVICE) != null) postGoProState(gatt); } catch (Exception e) {}
+        try {
+            if (gatt.getService(UUID_GOPRO_SERVICE) != null) {
+                String addr = gatt.getDevice().getAddress();
+                Boolean pending = goproPending.get(addr);
+                if (pending != null) {
+                    setGoProRecording(gatt, pending);
+                    goproPending.remove(addr);
+                    postGoProState(gatt);
+                }
+            }
+        } catch (Exception e) {}
+        start_stop_handler(gatt, true);
         allwrites = true;
     }
 
@@ -705,8 +1080,7 @@ public class Ble implements IBle, ITimerHandler {
     }
 
     public void writeGattDescriptor(BluetoothGatt gatt, BluetoothGattDescriptor d){
-        //put the descriptor into the write queue
-        descriptorWriteQueue.add(d);
+        descriptorWriteQueue.add(new PendingDescriptorWrite(gatt, d));
         //if there is only 1 item in the queue, then write it.  If more than 1, we handle asynchronously in the callback above
 //        if(descriptorWriteQueue.size() == 1) {
 //            gatt.writeDescriptor(d);
@@ -744,6 +1118,54 @@ public class Ble implements IBle, ITimerHandler {
             gatt.close();
             mGattsConnectionPending.remove(gatt.getDevice().getAddress());
             reconnectLater(gatt);
+        }
+    }
+
+    public void start_stop_handler(BluetoothGatt gatt, Boolean status) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(_context);
+        if (gatt.getService(UUID_LIGHT_MODE_SERVICE) != null && prefs.getBoolean(Constants.PREF_AUTOSTART_LIGHTS, true)) setLightMode(gatt, status);
+        if (gatt.getService(UUID_GOPRO_SERVICE) != null && prefs.getBoolean(Constants.PREF_AUTOSTART_GOPRO, true)) setGoProRecording(gatt, status);
+        Log.d(TAG, "descriptorWriteQueue.size=" + descriptorWriteQueue.size());
+        Log.d(TAG, "characteristicWriteQueue.size=" + characteristicWriteQueue.size());
+        if (!characteristicWriteQueue.isEmpty()) {
+            PendingCharacteristicWrite w = characteristicWriteQueue.peek();
+            w.gatt.writeCharacteristic(w.characteristic);
+        } else if (!descriptorWriteQueue.isEmpty()) {
+            PendingDescriptorWrite d = descriptorWriteQueue.peek();
+            d.gatt.writeDescriptor(d.descriptor);
+        }
+    }
+
+    public BluetoothGattCharacteristic getCharacter(BluetoothGatt gatt, UUID service, UUID characteristic, String logString) {
+        final String device = gatt.getDevice().getName().toString();
+        final BluetoothGattService gattService = gatt.getService(service);
+        if (gattService == null) {
+            Log.d(TAG, logString + " service not found for " + device);
+        } else {
+            final BluetoothGattCharacteristic gattChar = gattService.getCharacteristic(characteristic);
+            if (gattChar == null) {
+                Log.d(TAG, logString + " characteristic not found for " + device);
+            } else {
+                return gattChar;
+            }
+        }
+        return null;
+    }
+
+    public void setGoProRecording(BluetoothGatt gatt, Boolean gopro_on) {
+        if (gatt == null || gatt.getService(UUID_GOPRO_SERVICE) == null) return;
+        byte[] newMode = new byte[] { 0x03, 0x01, 0x01, 0x00 };
+        if (gopro_on) {
+            newMode = new byte[] { 0x03, 0x01, 0x01, 0x01 };
+        }
+        final BluetoothGattCharacteristic gattChar = getCharacter(gatt, UUID_GOPRO_SERVICE, UUID_GOPRO_COMMAND, "GOPRO");
+        if (gattChar != null) {
+            Log.i(TAG, "Setting GoPro "+gopro_on+" for "+gatt.getDevice().getAddress());
+            gattChar.setValue(newMode);
+            characteristicWriteQueue.add(new PendingCharacteristicWrite(gatt, gattChar));
+            goproRecording.put(gatt.getDevice().getAddress(), gopro_on);
+            if (!goproMode.containsKey(gatt.getDevice().getAddress())) goproMode.put(gatt.getDevice().getAddress(), "Video");
+            postGoProState(gatt);
         }
     }
 }

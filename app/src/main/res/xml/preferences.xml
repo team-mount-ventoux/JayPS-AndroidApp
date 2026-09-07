@@ -13,10 +13,7 @@
                 android:key="INSTALL_WATCHFACE_DEEPLINK"
                 android:title="@string/PREF_INSTALL_WATCHFACE_DEEPLINK"
                 android:summary="@string/PREF_INSTALL_WATCHFACE_DEEPLINK_SUMMARY"
-                >
-                <intent android:action="android.intent.action.VIEW"
-                    android:data="@string/PREF_INSTALL_WATCHFACE_DEEPLINK_URL" />
-            </Preference>
+                />
         </PreferenceCategory>
         <PreferenceCategory
             android:title="@string/PREF_INSTALL_OTHERS_CATEGORY_TITLE"
@@ -26,12 +23,6 @@
                 android:title="@string/PREF_INSTALL_WATCHFACE_WEBSITE"
                 android:summary="@string/PREF_INSTALL_WATCHFACE_WEBSITE_SUMMARY"
                 />
-            <Preference
-                android:key="INSTALL_WATCHFACE_NL"
-                android:title="@string/PREF_INSTALL_WATCHFACE_NL"
-                android:summary="@string/PREF_INSTALL_WATCHFACE_NL_SUMMARY"
-                >
-            </Preference>
         </PreferenceCategory>
     </PreferenceScreen>
     <Preference
@@ -64,11 +55,27 @@
                 android:summary="@string/PREF_ENABLE_TRACKS_SUMMARY"
                 android:defaultValue="true"
                 />
+            <EditTextPreference
+                android:key="EXPORT_EMAIL"
+                android:title="@string/PREF_EXPORT_EMAIL_TITLE"
+                android:summary="@string/PREF_EXPORT_EMAIL_SUMMARY" />
             <Preference
                 android:key="EXPORT_GPX"
                 android:title="@string/PREF_EXPORT_GPX_TITLE"
                 android:summary="@string/PREF_EXPORT_GPX_SUMMARY"
                 />
+            <Preference
+                android:key="EXPORT_TCX"
+                android:title="@string/PREF_EXPORT_TCX_TITLE"
+                android:summary="@string/PREF_EXPORT_TCX_SUMMARY"
+                />
+            <ListPreference
+                android:key="TCX_ACTIVITY_TYPE"
+                android:title="@string/TCX_ACTIVITY_TYPE_TITLE"
+                android:dialogTitle="@string/TCX_ACTIVITY_TYPE_DIALOG_TITLE"
+                android:entries="@array/TCX_ACTIVITY_TYPE_ENTRIES"
+                android:entryValues="@array/TCX_ACTIVITY_TYPE_VALUES"
+                android:defaultValue="@string/TCX_ACTIVITY_TYPE_DEFAULT" />
             <Preference
                 android:key="RESET_TRACKS"
                 android:title="@string/PREF_RESET_TRACKS_TITLE"
@@ -88,6 +95,11 @@
                 android:key="ACTIVITY_RECOGNITION"
                 android:summary="@string/PREF_AUTOSTART_SUMMARY"
                 android:defaultValue="false" />
+
+            <CheckBoxPreference
+                android:key="ACTIVITY_RECOGNITION_WALKING"
+                android:summary="@string/PREF_AUTOSTART_WALKING_SUMMARY"
+                android:defaultValue="false" />
         </PreferenceCategory>
     </PreferenceScreen>
 
@@ -96,8 +108,14 @@
     <PreferenceScreen
         android:key="sensors_screen"
         android:title="Sensors"
-        android:summary="GPS, HRM/CSC, Altitude"
+        android:summary="GPS, HRM/CSC, Altitude, Lights, GoPro"
         android:persistent="false">
+
+        <CheckBoxPreference
+            android:key="INDOOR_MODE"
+            android:title="@string/INDOOR_MODE_TITLE"
+            android:summary="@string/INDOOR_MODE_SUMMARY"
+            android:defaultValue="false" />
 
         <ListPreference
             android:key="REFRESH_INTERVAL"
@@ -125,6 +143,21 @@
                 android:title="@string/PREF_BLE_TITLE3"
                 android:summary=""
                 />
+            <Preference
+                android:key="PREF_BLE4"
+                android:title="@string/PREF_BLE_TITLE4"
+                android:summary=""
+                />
+            <Preference
+                android:key="PREF_BLE5"
+                android:title="@string/PREF_BLE_TITLE5"
+                android:summary=""
+                />
+            <Preference
+                android:key="PREF_BLE6"
+                android:title="@string/PREF_BLE_TITLE6"
+                android:summary=""
+                />
             <EditTextPreference
                 android:key="PREF_BLE_HRM_HRMAX"
                 android:title="@string/PREF_BLE_HRM_HRMAX"
@@ -140,6 +173,20 @@
                 android:entries="@array/PREF_BLE_HRM_ZONE_NOTIFICATION_MODE_ENTRIES"
                 android:entryValues="@array/PREF_BLE_HRM_ZONE_NOTIFICATION_MODE_ENTRY_VALUES"
                 android:defaultValue="@string/PREF_BLE_HRM_ZONE_NOTIFICATION_MODE_DEFAULT" />
+
+            <CheckBoxPreference
+                android:key="PREF_PEBBLE_HRM"
+                android:title="@string/PREF_PEBBLE_HRM_TITLE"
+                android:summary="@string/PREF_PEBBLE_HRM_SUMMARY"
+                android:defaultValue="false" />
+
+            <ListPreference
+                android:key="PREF_BLE_CSC_WHEEL_PRESET"
+                android:title="@string/PREF_BLE_CSC_WHEEL_PRESET_TITLE"
+                android:dialogTitle="@string/PREF_BLE_CSC_WHEEL_PRESET_TITLE"
+                android:entries="@array/CSC_WHEEL_PRESET_ENTRIES"
+                android:entryValues="@array/CSC_WHEEL_PRESET_ENTRY_VALUES"
+                android:defaultValue="" />
 
             <EditTextPreference
                 android:key="PREF_BLE_CSC_WHEEL_SIZE"
@@ -184,33 +231,6 @@
             android:summary="Stop current navigation"
             />
 
-        <PreferenceScreen
-            android:key="navigation_planner_screen"
-            android:title="Online planner"
-            android:summary="Create your own route (GPX) with Google Directions"
-            android:persistent="false">
-            <Preference
-                android:key="PREF_NAV_PLANNER"
-                android:title="Launch Online planner"
-                android:summary="Create your own route (GPX) online"
-                />
-
-            <EditTextPreference
-                android:key="PREF_NAV_PLANNER_START"
-                android:title="Preferred start position"
-                android:summary=""
-                android:hint="Choose 'POSITION' to use your last GPS position"
-                android:defaultValue="POSITION"
-                />
-
-            <EditTextPreference
-                android:key="PREF_NAV_PLANNER_END"
-                android:title="Preferred end position"
-                android:summary=""
-                android:hint="Choose 'POSITION' to use your last GPS position"
-                />
-        </PreferenceScreen>
-
         <CheckBoxPreference
             android:key="NAV_NOTIFICATION"
             android:title="Indicate next change"
@@ -222,132 +242,47 @@
             android:title="Export to OruxMaps"
             android:summary="Export current route to OruxMaps"
             />
-        <Preference
-            android:key="PREF_NAV_HELP"
-            android:title="Online help"
-            android:summary="Learn how to use navigation - JayPS blog"
-            >
-            <intent android:action="android.intent.action.VIEW"
-                android:data="http://pebblebike.com/navigation-help/?utm_source=JayPSApp" />
-        </Preference>
 
     </PreferenceScreen>
 
     <PreferenceScreen
         android:key="integration_screen"
         android:title="Integration"
-        android:summary="Strava, Runkeeper, Live Tracking, OruxMaps, Canvas"
+        android:summary="Strava, Live Tracking, OruxMaps"
         android:persistent="false">
 
         <PreferenceScreen
-            android:key="strava_screen"
-            android:title="@string/PREF_STRAVA_CATEGORIE_TITLE"
+            android:key="live_nextcloud_screen"
+            android:title="@string/PREF_LIVE_TRACKING_NEXTCLOUD_CATEGORIE_TITLE"
             android:persistent="false">
             <PreferenceCategory
-                android:title="@string/PREF_STRAVA_CATEGORIE_TITLE"
-                android:summary="@string/PREF_STRAVA_CATEGORIE_SUMMARY"
-                >
-                <Preference
-                    android:key="PREF_STRAVA"
-                    android:title="Connect to Strava"
-                    android:summary="Grant JayPS access to upload to Strava"
-                    />
-                <Preference
-                    android:key="PREF_UPLOAD_STRAVA"
-                    android:title="Upload"
-                    android:summary="Upload current track to Strava"
-                    />
-                <ListPreference
-                    android:key="STRAVA_AUTO"
-                    android:title="@string/STRAVA_AUTO_TITLE"
-                    android:dialogTitle="@string/STRAVA_AUTO_DIALOG_TITLE"
-                    android:entries="@array/STRAVA_AUTO_ENTRIES"
-                    android:entryValues="@array/STRAVA_AUTO_ENTRY_VALUES"
-                    android:defaultValue="@string/STRAVA_AUTO_DEFAULT" />
-                <CheckBoxPreference
-                    android:key="STRAVA_DELETE_IF_EXISTS_DURING_UPLOAD"
-                    android:title="@string/PREF_STRAVA_DELETE_IF_EXISTS_DURING_UPLOAD_TITLE"
-                    android:summary="@string/PREF_STRAVA_DELETE_IF_EXISTS_DURING_UPLOAD_SUMMARY"
-                    android:defaultValue="false" />
-                <CheckBoxPreference
-                    android:key="STRAVA_NOTIFICATION"
-                    android:title="@string/PREF_STRAVA_NOTIFICATION_TITLE"
-                    android:summary="@string/PREF_STRAVA_NOTIFICATION_SUMMARY"
-                    android:defaultValue="true" />
-                <Preference
-                    android:key="STRAVA_URL_VENTOO_CLUB"
-                    android:title="@string/PREF_STRAVA_VENTOO_CLUB_TITLE"
-                    android:summary="@string/PREF_STRAVA_VENTOO_CLUB_SUMMARY"
-                    >
-                    <intent android:action="android.intent.action.VIEW"
-                        android:data="@string/PREF_STRAVA_URL_VENTOO_CLUB" />
-                </Preference>
-            </PreferenceCategory>
-        </PreferenceScreen>
-
-        <PreferenceScreen
-            android:key="runkeeper_screen"
-            android:title="@string/PREF_RUNKEEPER_CATEGORIE_TITLE"
-            android:persistent="false">
-            <PreferenceCategory
-                android:title="@string/PREF_RUNKEEPER_CATEGORIE_TITLE"
-                android:summary="@string/PREF_RUNKEEPER_CATEGORIE_SUMMARY"
-                >
-                <Preference
-                    android:key="PREF_RUNKEEPER"
-                    android:title="Connect to Runkeeper"
-                    android:summary="Grant JayPS access to upload to Runkeeper"
-                    />
-                <ListPreference
-                    android:key="RUNKEEPER_ACTIVITY_TYPE"
-                    android:title="@string/RUNKEEPER_ACTIVITY_TYPE_TITLE"
-                    android:dialogTitle="@string/RUNKEEPER_ACTIVITY_TYPE_DIALOG_TITLE"
-                    android:entries="@array/RUNKEEPER_ACTIVITY_TYPE_ENTRIES"
-                    android:entryValues="@array/RUNKEEPER_ACTIVITY_TYPE_ENTRY_VALUES"
-                    android:defaultValue="@string/RUNKEEPER_ACTIVITY_TYPE_DEFAULT" />
-                <Preference
-                    android:key="PREF_UPLOAD_RUNKEEPER"
-                    android:title="Upload"
-                    android:summary="Upload current track to Runkeeper"
-                    />
-                <ListPreference
-                    android:key="RUNKEEPER_AUTO"
-                    android:title="@string/RUNKEEPER_AUTO_TITLE"
-                    android:dialogTitle="@string/RUNKEEPER_AUTO_DIALOG_TITLE"
-                    android:entries="@array/RUNKEEPER_AUTO_ENTRIES"
-                    android:entryValues="@array/RUNKEEPER_AUTO_ENTRY_VALUES"
-                    android:defaultValue="@string/RUNKEEPER_AUTO_DEFAULT" />
-                <CheckBoxPreference
-                    android:key="RUNKEEPER_NOTIFICATION"
-                    android:title="@string/PREF_RUNKEEPER_NOTIFICATION_TITLE"
-                    android:summary="@string/PREF_RUNKEEPER_NOTIFICATION_SUMMARY"
-                    android:defaultValue="true" />
-            </PreferenceCategory>
-        </PreferenceScreen>
-
-        <PreferenceScreen
-            android:key="live_jayps_screen"
-            android:title="@string/PREF_LIVE_TRACKING_JAYPS_CATEGORIE_TITLE"
-            android:persistent="false">
-            <PreferenceCategory
-                android:title="@string/PREF_LIVE_TRACKING_JAYPS_CATEGORIE_TITLE"
-                android:summary="@string/PREF_LIVE_TRACKING_JAYPS_CATEGORIE_SUMMARY"
+                android:title="@string/PREF_LIVE_TRACKING_NEXTCLOUD_CATEGORIE_TITLE"
+                android:summary="@string/PREF_LIVE_TRACKING_NEXTCLOUD_CATEGORIE_SUMMARY"
                 >
                 <CheckBoxPreference
                     android:key="LIVE_TRACKING"
-                    android:title="@string/PREF_LIVE_TRACKING_JAYPS_TITLE"
-                    android:summary="@string/PREF_LIVE_TRACKING_JAYPS_SUMMARY"
+                    android:title="@string/PREF_LIVE_TRACKING_NEXTCLOUD_TITLE"
+                    android:summary="@string/PREF_LIVE_TRACKING_NEXTCLOUD_SUMMARY"
                     android:defaultValue="false" />
                 <EditTextPreference
-                    android:key="LIVE_TRACKING_LOGIN"
-                    android:title="@string/PREF_LIVE_TRACKING_JAYPS_LOGIN_TITLE"
-                    android:summary="@string/PREF_LIVE_TRACKING_JAYPS_LOGIN_SUMMARY"
+                    android:key="LIVE_TRACKING_URL"
+                    android:title="@string/PREF_LIVE_TRACKING_NEXTCLOUD_URL_TITLE"
+                    android:summary="@string/PREF_LIVE_TRACKING_NEXTCLOUD_URL_SUMMARY"
                     />
                 <EditTextPreference
-                    android:key="LIVE_TRACKING_PASSWORD"
-                    android:title="@string/PREF_LIVE_TRACKING_JAYPS_PASSWORD_TITLE"
-                    android:summary="@string/PREF_LIVE_TRACKING_JAYPS_PASSWORD_SUMMARY"
-                    android:inputType="textPassword"
+                    android:key="LIVE_TRACKING_TOKEN"
+                    android:title="@string/PREF_LIVE_TRACKING_NEXTCLOUD_TOKEN_TITLE"
+                    android:summary="@string/PREF_LIVE_TRACKING_NEXTCLOUD_TOKEN_SUMMARY"
+                    />
+                <EditTextPreference
+                    android:key="LIVE_TRACKING_DEVICE"
+                    android:title="@string/PREF_LIVE_TRACKING_NEXTCLOUD_DEVICE_TITLE"
+                    android:summary="@string/PREF_LIVE_TRACKING_NEXTCLOUD_DEVICE_SUMMARY"
+                    />
+                <Preference
+                    android:key="LIVE_TRACKING_SHARE"
+                    android:title="@string/PREF_LIVE_TRACKING_NEXTCLOUD_SHARE_TITLE"
+                    android:summary="@string/PREF_LIVE_TRACKING_NEXTCLOUD_SHARE_SUMMARY"
                     />
             </PreferenceCategory>
         </PreferenceScreen>
@@ -379,24 +314,10 @@
             </PreferenceCategory>
         </PreferenceScreen>
 
-<!-- Disable Google Fit for v2 (shifted to v2.1+)
-        <PreferenceScreen
-            android:key="googlefit_screen"
-            android:title="Google Fit"
-            android:persistent="false">
-            >
-            <CheckBoxPreference
-                android:key="GOOGLE_FIT"
-                android:title="@string/PREF_GOOGLE_FIT_TITLE"
-                android:summary="@string/PREF_GOOGLE_FIT_SUMMARY"
-                android:defaultValue="false" />
-        </PreferenceScreen>
--->
         <PreferenceScreen
             android:key="orux_screen"
             android:title="OruxMaps Integration"
             android:persistent="false">
-            >
             <ListPreference
                 android:key="ORUXMAPS_AUTO"
                 android:title="@string/ORUXMAPS_AUTO_TITLE"
@@ -408,36 +329,38 @@
                 android:key="ORUXMAPS_URL"
                 android:title="@string/PREF_ORUXMAPS"
                 android:summary="@string/PREF_ORUXMAPS_SUMMARY"
-                >
-                <intent android:action="android.intent.action.VIEW"
-                    android:data="@string/PREF_ORUXMAPS_URL" />
-            </Preference>
+                />
         </PreferenceScreen>
 
         <PreferenceScreen
-            android:key="canvas_screen"
-            android:title="Canvas Integration"
+            android:key="strava_screen"
+            android:title="@string/PREF_STRAVA_TITLE"
+            android:summary="@string/PREF_STRAVA_CATEGORIE_SUMMARY"
             android:persistent="false">
-            <ListPreference
-                android:key="CANVAS_MODE"
-                android:title="@string/CANVAS_MODE_TITLE"
-                android:dialogTitle="@string/CANVAS_MODE_DIALOG_TITLE"
-                android:entries="@array/CANVAS_MODE_ENTRIES"
-                android:entryValues="@array/CANVAS_MODE_ENTRY_VALUES"
-                android:defaultValue="@string/CANVAS_MODE_DEFAULT" />
-            <CheckBoxPreference
-                android:key="CANVAS_DISPLAY_UNITS"
-                android:title="@string/CANVAS_DISPLAY_UNITS_TITLE"
-                android:summary="@string/CANVAS_DISPLAY_UNITS_SUMMARY"
-                android:defaultValue="true" />
-            <Preference
-                android:key="CANVAS_URL"
-                android:title="@string/PREF_CANVAS"
-                android:summary="@string/PREF_CANVAS_SUMMARY"
+            <PreferenceCategory
+                android:title="@string/PREF_STRAVA_TITLE"
                 >
-                <intent android:action="android.intent.action.VIEW"
-                    android:data="@string/PREF_CANVAS_URL" />
-            </Preference>
+                <EditTextPreference
+                    android:key="STRAVA_SESSION"
+                    android:title="@string/PREF_STRAVA_SESSION_TITLE"
+                    android:summary="@string/PREF_STRAVA_SESSION_SUMMARY"
+                    android:inputType="text" />
+                <ListPreference
+                    android:key="STRAVA_AUTO"
+                    android:title="@string/STRAVA_AUTO_TITLE"
+                    android:dialogTitle="@string/STRAVA_AUTO_DIALOG_TITLE"
+                    android:entries="@array/STRAVA_AUTO_ENTRIES"
+                    android:entryValues="@array/STRAVA_AUTO_ENTRY_VALUES"
+                    android:defaultValue="@string/STRAVA_AUTO_DEFAULT" />
+                <Preference
+                    android:key="STRAVA_CLUB"
+                    android:title="@string/PREF_STRAVA_VENTOO_CLUB_TITLE"
+                    android:summary="@string/PREF_STRAVA_VENTOO_CLUB_SUMMARY" >
+                    <intent
+                        android:action="android.intent.action.VIEW"
+                        android:data="@string/PREF_STRAVA_URL_VENTOO_CLUB" />
+                </Preference>
+            </PreferenceCategory>
         </PreferenceScreen>
 
     </PreferenceScreen>
@@ -456,12 +379,6 @@
             android:summary="@string/PREF_DEBUG_SUMMARY"
             android:defaultValue="false" />
 
-        <CheckBoxPreference
-            android:key="PREF_REPORT_CRASH"
-            android:title="Crash reports"
-            android:summary="Send anonymous crash reports to help developers to improve the app"
-            android:defaultValue="true" />
-
     </PreferenceScreen>
 
 
@@ -475,44 +392,14 @@
             android:key="about"
             android:title="@string/PREF_ABOUT_TITLE"
             android:summary="@string/PREF_ABOUT_SUMMARY"
-            >
-            <intent android:action="android.intent.action.VIEW"
-                android:data="@string/PREF_ABOUT_URL" />
-        </Preference>
-        <Preference
-            android:key="uservoice"
-            android:title="@string/PREF_USERVOICE"
-            android:summary="@string/PREF_USERVOICE_SUMMARY"
-            >
-            <intent android:action="android.intent.action.VIEW"
-                android:data="@string/PREF_USERVOICE_URL" />
-        </Preference>
-        <Preference
-            android:key="googleplus"
-            android:title="@string/PREF_GOOGLEPLUS"
-            android:summary="@string/PREF_GOOGLEPLUS_SUMMARY"
-            >
-            <intent android:action="android.intent.action.VIEW"
-                android:data="@string/PREF_GOOGLEPLUS_URL" />
-        </Preference>
+            />
 
         <Preference
             android:key="pebble_store"
             android:title="@string/PREF_PEBBLE_STORE"
             android:summary="@string/PREF_PEBBLE_STORE_SUMMARY"
-            >
-            <intent android:action="android.intent.action.VIEW"
-                android:data="@string/PREF_PEBBLE_STORE_URL" />
-        </Preference>
+            />
 
-        <Preference
-            android:key="twitter"
-            android:title="@string/PREF_TWITTER"
-            android:summary="@string/PREF_TWITTER_SUMMARY"
-            >
-            <intent android:action="android.intent.action.VIEW"
-                android:data="@string/PREF_TWITTER_URL" />
-        </Preference>
         <Preference
             android:key="CHANGE_LOG"
             android:title="@string/PREF_CHANGE_LOG_TITLE"

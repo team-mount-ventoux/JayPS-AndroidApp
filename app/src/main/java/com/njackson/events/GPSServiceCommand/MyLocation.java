@@ -107,6 +107,18 @@ public abstract class MyLocation {
         this._elapsedTimeSeconds = _time;
     }
 
+    private long _totalElapsedTime;
+    public long getTotalElapsedTime() {
+        return _totalElapsedTime;
+    }
+    public void setTotalElapsedTime(long _time) {
+        this._totalElapsedTime = _time;
+    }
+
+    public int getTotalTimeSeconds() {
+        return (int) (_totalElapsedTime / 1000);
+    }
+
     private double _xpos;
     public double getXpos() {
         return _xpos;
@@ -143,6 +155,10 @@ public abstract class MyLocation {
     public int getHeartRate() { return this._HeartRate; }
     public void setHeartRate(int heartRate) { this._HeartRate = heartRate;}
 
+    private boolean _heartRateFromPebble = false;
+    public boolean getHeartRateFromPebble() { return this._heartRateFromPebble; }
+    public void setHeartRateFromPebble(boolean heartRateFromPebble) { this._heartRateFromPebble = heartRateFromPebble; }
+
     private int _HeartRateMax = 0;
     public int getHeartRateMax() { return this._HeartRateMax; }
     public void setHeartRateMax(int heartRateMax) { this._HeartRateMax = heartRateMax;}
@@ -150,6 +166,14 @@ public abstract class MyLocation {
     private int _HeartRateMode = 0;
     public int getHeartRateMode() { return this._HeartRateMode; }
     public void setHeartRateMode(int HeartRateMode) { this._HeartRateMode = HeartRateMode;}
+
+    private int _ftp = 0;
+    public int getFtp() { return this._ftp; }
+    public void setFtp(int ftp) { this._ftp = ftp;}
+
+    private boolean _indoor = false;
+    public boolean getIndoor() { return this._indoor; }
+    public void setIndoor(boolean indoor) { this._indoor = indoor;}
 
     private int _cyclingCadence = 0;
     public int getCyclingCadence() { return this._cyclingCadence; }
@@ -162,6 +186,26 @@ public abstract class MyLocation {
     private double _temperature = 0;
     public double getTemperature() { return this._temperature; }
     public void setTemperature(double temperature) { this._temperature = temperature;}
+
+    private int _power = -1;
+    public int getPower() { return this._power; }
+    public void setPower(int power) { this._power = power;}
+
+    private int _maxPower = 0;
+    public int getMaxPower() { return this._maxPower; }
+    public void setMaxPower(int maxPower) { this._maxPower = maxPower;}
+
+    private int _avgPower = 0;
+    public int getAvgPower() { return this._avgPower; }
+    public void setAvgPower(int avgPower) { this._avgPower = avgPower;}
+
+    private int _avgPower3 = 0;
+    public int getAvgPower3() { return this._avgPower3; }
+    public void setAvgPower3(int avgPower3) { this._avgPower3 = avgPower3;}
+
+    private int _normalizedPower = 0;
+    public int getNormalizedPower() { return this._normalizedPower; }
+    public void setNormalizedPower(int normalizedPower) { this._normalizedPower = normalizedPower;}
 
     private int _batteryLevel = 0;
     public int getBatteryLevel() { return this._batteryLevel; }
